@@ -2,16 +2,17 @@ using VContainer;
 using PrimeTween;
 using TMPro;
 using UnityEngine;
+using SharkSave;
 
 [RequireComponent(typeof(TMP_Text))]
 public class GameSaveTextUI : MonoBehaviour {
     [Inject]
-    public void Construct(GameSaveService saves) {
+    public void Construct(SharkSaveManager saves) {
         _saveManager = saves;
     }
 
     private TMP_Text _saveText;
-    private GameSaveService _saveManager;
+    private SharkSaveManager _saveManager;
     private Sequence _notification;
 
     private void Awake() {
@@ -20,13 +21,13 @@ public class GameSaveTextUI : MonoBehaviour {
 
     private void OnEnable() {
 
-        _saveManager.OnSaveAfter += UpdateSaveText;
+        _saveManager.Saved += UpdateSaveText;
     }
 
     private void OnDisable() {
         _notification.Stop();
         _saveText.text = "";
-        if (_saveManager != null) _saveManager.OnSaveAfter -= UpdateSaveText;
+        if (_saveManager != null) _saveManager.Saved -= UpdateSaveText;
     }
 
     private void UpdateSaveText(Result result) {

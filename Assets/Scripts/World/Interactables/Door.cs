@@ -1,6 +1,7 @@
 using VContainer;
 using System;
 using UnityEngine;
+using SharkSave;
 
 public class Door : InteractableBase, ISavable
 {
@@ -25,6 +26,7 @@ public class Door : InteractableBase, ISavable
     private bool _isLocked = true;
 
     public override bool CanInteract => base.CanInteract;
+    public string SaveKey => nameof(Door);
     public System.Type StateType => typeof(DoorSaveData);
 
     public override void Interact(PlayerController player)

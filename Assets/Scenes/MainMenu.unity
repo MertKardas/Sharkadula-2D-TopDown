@@ -4555,6 +4555,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1917813494}
   - component: {fileID: 1917813493}
+  - component: {fileID: 1917813495}
   m_Layer: 0
   m_Name: SceneLifetimeScope
   m_TagString: Untagged
@@ -4578,7 +4579,6 @@ MonoBehaviour:
     TypeName:
   autoRun: 1
   autoInjectGameObjects: []
-  spawnerSaveId: fd395915-8d27-4352-aa30-bd5bf46161f2
 --- !u!4 &1917813494
 Transform:
   m_ObjectHideFlags: 0
@@ -4594,3 +4594,17 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1917813495
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1917813492}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc5a97380573d9d4d84f14fe28988e08, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SharkSave.SharkSaveScene
+  saveId: fd395915-8d27-4352-aa30-bd5bf46161f2
+  prefabRegistry: {fileID: 0}

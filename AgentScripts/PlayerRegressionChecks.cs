@@ -48,7 +48,7 @@ public static class PlayerRegressionChecks {
         Check(assembly.GetType("IComponent") == null, "Blanket Initialize(PlayerController) contract must be removed.");
         foreach (var type in new[] { typeof(IdleState), typeof(MoveState), typeof(RunState), typeof(LocomotionState), typeof(DeathState) }) {
             Check(type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
-                .All(f => f.FieldType != typeof(InputService) && f.FieldType != typeof(SceneSaveContext)
+                .All(f => f.FieldType != typeof(InputService) && f.FieldType != typeof(SharkSave.SharkSaveManager)
                     && f.FieldType != typeof(AudioService) && f.FieldType != typeof(GameService)),
                 "Player states must not own global/scene services: " + type.Name);
         }

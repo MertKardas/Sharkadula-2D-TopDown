@@ -9882,6 +9882,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1829830071}
   - component: {fileID: 1829830070}
+  - component: {fileID: 1829830072}
   m_Layer: 0
   m_Name: SceneLifetimeScope
   m_TagString: Untagged
@@ -9905,7 +9906,6 @@ MonoBehaviour:
     TypeName:
   autoRun: 1
   autoInjectGameObjects: []
-  spawnerSaveId: bc07f242-cbe5-4c1b-bf03-a35a8caf8de8
 --- !u!4 &1829830071
 Transform:
   m_ObjectHideFlags: 0
@@ -9921,6 +9921,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1829830072
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1829830069}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc5a97380573d9d4d84f14fe28988e08, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SharkSave.SharkSaveScene
+  saveId: bc07f242-cbe5-4c1b-bf03-a35a8caf8de8
+  prefabRegistry: {fileID: 0}
 --- !u!1 &1844307571
 GameObject:
   m_ObjectHideFlags: 0
@@ -10466,6 +10480,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SaveableEntity
   uniqueId: Player
+  isGlobal: 1
 --- !u!81 &1899427639
 AudioListener:
   m_ObjectHideFlags: 0

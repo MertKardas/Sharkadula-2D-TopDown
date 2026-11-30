@@ -2,6 +2,7 @@ using VContainer;
 using UnityEngine;
 using Newtonsoft.Json;
 using System;
+using SharkSave;
 
 public class DropObject : MonoBehaviour, ICollectable, ISavable
 {
@@ -17,6 +18,8 @@ public class DropObject : MonoBehaviour, ICollectable, ISavable
     [SerializeField] private ItemData _itemData;
     [SerializeField] private AudioData _collectAudio;
     [SerializeField] private int _quantity = 1;
+
+    public string SaveKey => nameof(DropObject);
 
     public Type StateType => typeof(DropObjectSaveData);
 

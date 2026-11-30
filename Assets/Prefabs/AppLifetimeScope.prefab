@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4859630634272222467}
   - component: {fileID: 5236958135160888652}
+  - component: {fileID: 8132652345321746625}
   m_Layer: 0
   m_Name: AppLifetimeScope
   m_TagString: Untagged
@@ -49,3 +50,21 @@ MonoBehaviour:
   autoRun: 1
   autoInjectGameObjects: []
   audioConfiguration: {fileID: 11400000, guid: 0f2da241d48192347908093366f2a91c, type: 2}
+  saveManager: {fileID: 8132652345321746625}
+--- !u!114 &8132652345321746625
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4431928743378544130}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0f25d135f2c48634a80312e2b5257eb8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SharkSave.SharkSaveManager
+  folderName: SaveData
+  defaultSlot: quickSave
+  displayName: Quick Save
+  prettyPrint: 1
+  dontDestroyOnLoad: 1

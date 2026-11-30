@@ -2,6 +2,7 @@ using System;
 using Unity.Behavior;
 using UnityEngine;
 using UnityEngine.AI;
+using SharkSave;
 
 public class EnemyController : MonoBehaviour, ISavable
 {
@@ -19,6 +20,7 @@ public class EnemyController : MonoBehaviour, ISavable
 
     public int CurrentHealth => _currentHealth;
     public bool IsDead => _currentHealth <= 0;
+    public string SaveKey => nameof(EnemyController);
     public System.Type StateType => typeof(EnemySaveData);
 
     private void Awake()

@@ -1,6 +1,7 @@
 using VContainer;
 using DentedPixel;
 using UnityEngine;
+using SharkSave;
 
 public class Trap : MonoBehaviour, ISavable
 {
@@ -22,6 +23,8 @@ public class Trap : MonoBehaviour, ISavable
 
     private Animator animator;
     private BoxCollider2D trapCollider;
+
+    public string SaveKey => nameof(Trap);
 
     public System.Type StateType => typeof(TrapSaveData);
 

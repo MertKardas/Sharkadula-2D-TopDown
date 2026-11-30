@@ -7,6 +7,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using VContainer;
 using VContainer.Unity;
+using SharkSave;
 
 public static class UIConsistencyChecks {
     public static async Task<string> StartupFocus() {
@@ -48,29 +49,34 @@ public static class UIConsistencyChecks {
         Check(menu != null, "MainMenu must be open.");
         var flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var game = (GameService)typeof(UIManager).GetField("_game", flags).GetValue(menu);
-        var originalSaves = (GameSaveService)typeof(UIManager).GetField("_saves", flags).GetValue(menu);
+        var originalSaves = (SharkSaveManager)typeof(UIManager).GetField("_saves", flags).GetValue(menu);
         var resume = (Button)typeof(UIManager).GetField("resumeGameButton", flags).GetValue(menu);
         var preferredField = typeof(UIManager).GetField("firstSelectedButton", flags);
         var preferred = (Button)preferredField.GetValue(menu);
         string directory = Path.GetFullPath(Path.Combine(Application.dataPath, "../Temp/UIConsistency", Guid.NewGuid().ToString("N")));
-        var storage = new EasySaveStorage(directory);
+        var storage = new FileSaveStorage(directory);
+        var originalStorage = originalSaves.Storage;
         bool enabled = menu.enabled;
         try {
             menu.enabled = false;
-            var validator = (WorldSaveValidator)typeof(GameSaveService).GetField("_validator", flags).GetValue(originalSaves);
-            menu.Construct(game, new GameSaveService(storage, validator));
+            originalSaves.Storage = storage;
+            menu.Construct(game, originalSaves);
             resume.interactable = true;
             menu.enabled = true;
             Check(!resume.interactable, "Reopened MainMenu must disable Continue when no save exists.");
             menu.enabled = false;
-            var result = storage.Save(new GameSaveData(), new MetaData("test", "Test", DateTime.UtcNow, Application.version));
+            var file = new SaveFile {
+                FormatVersion = SaveFile.CurrentFormatVersion, Data = new SaveData { ResumeScene = "Episode(01)" },
+                Metadata = new SaveMetadata { Slot = "test", DisplayName = "Test", GameVersion = Application.version, SavedAtUtc = DateTime.UtcNow }
+            };
+            var result = storage.WriteAsync("test", SaveSerializer.Serialize(file, false)).GetAwaiter().GetResult();
             Check(result.Success, result.ErrorMessage);
             preferredField.SetValue(menu, resume);
             menu.enabled = true;
             Check(resume.interactable, "Reopened MainMenu must enable Continue after a save is created.");
             Check(EventSystem.current.currentSelectedGameObject == resume.gameObject, "Reopened MainMenu must restore its preferred focus.");
             menu.enabled = false;
-            Check(storage.DeleteSave("test").Success, "Delete isolated test save.");
+            Check(storage.DeleteAsync("test").GetAwaiter().GetResult().Success, "Delete isolated test save.");
             menu.enabled = true;
             Check(!resume.interactable, "Reopened MainMenu must reflect a deleted save.");
             var selected = EventSystem.current.currentSelectedGameObject;
@@ -78,6 +84,7 @@ public static class UIConsistencyChecks {
         } finally {
             menu.enabled = false;
             preferredField.SetValue(menu, preferred);
+            originalSaves.Storage = originalStorage;
             menu.Construct(game, originalSaves);
             menu.enabled = enabled;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../Temp/UIConsistency")) + Path.DirectorySeparatorChar;

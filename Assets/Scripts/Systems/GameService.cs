@@ -1,7 +1,8 @@
 using System;
-
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using SharkSave;
 
 public sealed class GameService : IDisposable {
     public event Action OnGamePaused;
@@ -11,18 +12,16 @@ public sealed class GameService : IDisposable {
     public GameState CurrentGameState { get; private set; }
     private readonly InputService _input;
     private readonly AudioService _audio;
-    private readonly GameSaveService _saves;
+    private readonly SharkSaveManager _saves;
 
     private bool _isLoadingScene;
     internal bool IsLoadingScene => _isLoadingScene;
     private bool _disposed;
 
-    public GameService(InputService input, AudioService audio, GameSaveService saves) {
+    public GameService(InputService input, AudioService audio, SharkSaveManager saves) {
         _input = input;
         _audio = audio;
         _saves = saves;
-
-
     }
 
     public bool PauseGame() {
@@ -66,7 +65,11 @@ public sealed class GameService : IDisposable {
 
     public void StartNewGame(string firstLevel) {
         if (_isLoadingScene || !CanLoadScene(firstLevel)) return;
-        _saves.Clear();
+        var result = _saves.NewGame();
+        if (!result.Success) {
+            Debug.LogWarning("Could not start a new game: " + result.ErrorMessage);
+            return;
+        }
         LoadScene(firstLevel);
     }
 
@@ -88,36 +91,34 @@ public sealed class GameService : IDisposable {
                 _input.EnablePlayerInput();
                 return result;
             }
-            _saves.BeginTransition();
             if (SceneManager.LoadSceneAsync(sceneName) == null) throw new InvalidOperationException("Could not start scene loading.");
             return Result.Ok();
         } catch (Exception error) {
             _isLoadingScene = false;
-            _saves.CompleteTransition(SceneManager.GetActiveScene().name);
             Time.timeScale = previousTimeScale;
             _input.EnablePlayerInput();
             return Result.Fail("Could not change scene: " + error.Message);
         }
     }
 
-    public Result ContinueGame() {
+    public async UniTask<Result> ContinueGameAsync() {
         if (_isLoadingScene) return Result.Fail("A scene is already loading.");
-        var result = _saves.QuickLoad();
+        var result = await _saves.LoadAsync();
         if (!result.Success) return result;
-        string scene = _saves.GetLastSavedSceneName();
+        string scene = _saves.ResumeScene;
         if (!CanLoadScene(scene)) return Result.Fail("The saved scene is not available.");
         LoadScene(scene);
         return Result.Ok();
     }
 
-    public void RestartGame() {
+    public async UniTask RestartGameAsync() {
         if (_isLoadingScene) return;
-        var result = _saves.QuickLoad();
-        string scene = _saves.GetLastSavedSceneName();
+        var result = await _saves.LoadAsync();
+        string scene = _saves.ResumeScene;
         if (result.Success && CanLoadScene(scene)) LoadScene(scene);
         else {
             Debug.LogWarning("Failed to load last save: " + result.ErrorMessage);
-            _saves.Clear();
+            _saves.NewGame();
             LoadScene("MainMenu");
         }
     }
@@ -151,7 +152,7 @@ public sealed class GameService : IDisposable {
     }
 
     internal void BeginScene(Scene scene) {
-        if (scene.name == "MainMenu") _saves.Clear();
+        if (scene.name == "MainMenu") _saves.NewGame();
         _isLoadingScene = true;
         CurrentGameState = scene.name == "EndGame" ? GameState.EndGame : GameState.Playing;
         Time.timeScale = 0f;
@@ -163,12 +164,11 @@ public sealed class GameService : IDisposable {
         _isLoadingScene = false;
         if (!startup.Success) {
             Debug.LogError("Could not start the loaded scene: " + startup.ErrorMessage);
-            _saves.Clear();
+            _saves.NewGame();
             if (scene.name != "MainMenu") ReturnToMainMenu();
             return;
         }
         if (CurrentGameState == GameState.Gameover) return;
-        _saves.CompleteTransition(scene.name);
         Time.timeScale = 1f;
         CurrentGameState = scene.name == "EndGame" ? GameState.EndGame : GameState.Playing;
         if (CurrentGameState == GameState.EndGame) _input.DisablePlayerInput();

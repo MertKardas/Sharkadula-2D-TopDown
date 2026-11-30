@@ -1,5 +1,6 @@
 using VContainer;
 using UnityEngine;
+using SharkSave;
 
 public class Chest : InteractableBase, ISavable
 {
@@ -20,6 +21,8 @@ public class Chest : InteractableBase, ISavable
 
     public int Gold => _gold;
     public bool IsOpen => _isOpen;
+
+    public string SaveKey => nameof(Chest);
 
     public System.Type StateType => typeof(ChestSaveData);
 

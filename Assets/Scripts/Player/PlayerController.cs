@@ -1,4 +1,6 @@
 using System;
+using Cysharp.Threading.Tasks;
+using SharkSave;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
@@ -6,6 +8,8 @@ using VContainer;
 
 [RequireComponent(typeof(SaveableEntity))]
 public class PlayerController : MonoBehaviour, ISavable {
+    public const string SaveId = "sharkadula.player";
+
     [field: Header("Components")]
     [field: SerializeField, FormerlySerializedAs("AttackComponent")]
     public AttackComponent AttackComponent { get; private set; }
@@ -30,11 +34,12 @@ public class PlayerController : MonoBehaviour, ISavable {
     public StateMachine<PlayerController> Machine { get; private set; }
     public Vector2 MoveInput { get; private set; }
     public bool RunRequested { get; private set; }
+    public string SaveKey => nameof(PlayerController);
     public Type StateType => typeof(PlayerSaveData);
     internal StateData CurrentStateData => _pendingStateData ?? Machine.GetCurrentStateData();
 
     private InputService _input;
-    private SceneSaveContext _saves;
+    private SharkSaveManager _saves;
     private GameService _game;
     private ItemCatalog _catalog;
     private PlayerServices _services;
@@ -43,7 +48,7 @@ public class PlayerController : MonoBehaviour, ISavable {
     private bool _initialized;
 
     [Inject]
-    public void Construct(InputService input, SceneSaveContext saves, GameService game, ItemCatalog catalog) {
+    public void Construct(InputService input, SharkSaveManager saves, GameService game, ItemCatalog catalog) {
         _input = input;
         _saves = saves;
         _game = game;
@@ -52,7 +57,7 @@ public class PlayerController : MonoBehaviour, ISavable {
 
     private void Awake() {
         try {
-            GetComponent<SaveableEntity>().SetUniqueId(GameSaveService.PlayerId);
+            GetComponent<SaveableEntity>().SetUniqueId(SaveId);
             _services = new PlayerServices(configuration, _catalog);
             MovementComponent.Initialize(Rigidbody, Movement);
             HealthComponent.Initialize(Health);
@@ -66,7 +71,9 @@ public class PlayerController : MonoBehaviour, ISavable {
             Machine.AddState(new DeathState(this, Machine));
             _initialized = true;
         } catch (Exception error) {
-            _saves.ReportInitializationError("Player initialization failed: " + error.Message);
+            var saveScene = SharkSaveScene.For(gameObject.scene);
+            if (saveScene != null) saveScene.ReportInitializationError("Player initialization failed: " + error.Message);
+            else Debug.LogError("Player initialization failed: " + error.Message, this);
             enabled = false;
         }
     }
@@ -99,8 +106,16 @@ public class PlayerController : MonoBehaviour, ISavable {
         RunRequested = _input.ReadInput<float>(InputType.Run) > 0.5f;
         Machine.Update();
 
-        if (Machine.CurrentState is LocomotionState && Keyboard.current != null && Keyboard.current.f5Key.wasPressedThisFrame)
-            _saves.QuickSave();
+        if (Keyboard.current != null && Keyboard.current.f5Key.wasPressedThisFrame)
+            TryQuickSave();
+    }
+
+    // F5 path; false when a quick save is not allowed now.
+    internal bool TryQuickSave() {
+        // Keyboard.current ignores disabled input, so a scene load must be checked explicitly.
+        if (Machine.CurrentState is not LocomotionState || _game.IsLoadingScene) return false;
+        _saves.SaveAsync().Forget();
+        return true;
     }
 
     private void FixedUpdate() {

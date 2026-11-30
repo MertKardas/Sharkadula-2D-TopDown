@@ -1,10 +1,11 @@
+using SharkSave;
 using UnityEngine;
 
 public sealed class PlayerSaveAdapter {
     private readonly PlayerController _player;
-    private readonly SceneSaveContext _saves;
+    private readonly SharkSaveManager _saves;
 
-    public PlayerSaveAdapter(PlayerController player, SceneSaveContext saves) {
+    public PlayerSaveAdapter(PlayerController player, SharkSaveManager saves) {
         _player = player;
         _saves = saves;
     }
@@ -25,7 +26,7 @@ public sealed class PlayerSaveAdapter {
     }
 
     public void Restore(PlayerSaveData data) {
-        bool atEntrance = _saves.RestorePlayerAtEntrance;
+        bool atEntrance = _saves.RestoreReason == RestoreReason.SceneTransition;
         if (!atEntrance) _player.transform.position = new Vector3(data.position.x, data.position.y, 0);
         _player.Rigidbody.linearVelocity = atEntrance ? Vector2.zero : data.velocity;
         _player.Movement.Acceleration = data.acceleration;

@@ -9,8 +9,8 @@ Güncelleme: **13 Kasım 2026**. Paketler `Packages/manifest.json` ve `packages-
 | VContainer | 1.19.0 | UPM: `jp.hadashikick.vcontainer` | Aktif uygulama/sahne dependency injection ve saf C# servis yaşam süreleri |
 | MessagePipe | 1.8.2 | UPM: `com.cysharp.messagepipe` | Mesaj yayınlama/abonelik |
 | MessagePipe.VContainer | 1.8.2 | UPM: `com.cysharp.messagepipe.vcontainer` | İki kütüphane arasındaki entegrasyon |
-| UniTask | 2.5.11 | UPM: `com.cysharp.unitask` | Sahne başlangıcında nesnelerin Start aşamasını bekleme |
-| Easy Save 3 | Asset sürümü doğrulanmadı | `Assets/Plugins/Easy Save 3` | Aktif `EasySaveStorage` sağlayıcısı; tek dosyada metadata ve oyun verisi |
+| UniTask | 2.5.11 | UPM: `com.cysharp.unitask` | SharkSave'in async API'si ve sahne başlangıcında nesnelerin Start aşamasını bekleme |
+| Newtonsoft.Json | 3.2.2 | UPM: `com.unity.nuget.newtonsoft-json` (manifestte açık) | SharkSave JSON kayıt formatı (`TypeNameHandling.None`) |
 | UIEffect | 5.11.8 | UPM: `com.coffee.ui-effect` | UI görsel efektleri |
 | NavMeshPlus | 0.2.23 | UPM: `com.h8man.2d.navmeshplus` | 2D NavMesh desteği |
 | UI Rounded Corners | 3.5.0 | UPM: `com.nobi.roundedcorners` | UI köşelerini yuvarlama |
@@ -25,7 +25,7 @@ The project now targets **6000.5.9f1**. UIEffect **5.11.8** and NavMeshPlus comm
 
 Removed `com.unity.2d.enhancers`, which is unused by game code and brings AI Generators/Toolkit versions that fail to compile on Unity 6.5. Its AI generation tools are no longer installed. Package changes were resolved with UPM `Client.AddAndRemove` in a temporary project.
 
-VContainer is integrated through AppLifetimeScope and SceneLifetimeScope; its pure C# services and scene injection have Play Mode regression coverage. MessagePipe remains a dependency only; UniTask coordinates scene startup after object initialization. Easy Save 3 is installed as an asset and used through ISaveStorage. Windows player C# assemblies compile; full IL2CPP executable verification remains blocked by the previously reported missing Windows SDK. Unity 6000.5.9f1 successfully compiled both the open project and a separate copy of all C# sources with the same packages.
+VContainer is integrated through AppLifetimeScope and SceneLifetimeScope; its pure C# services and scene injection have Play Mode regression coverage. MessagePipe remains a dependency only; UniTask coordinates scene startup after object initialization. Saves use the in-project SharkSave system (Newtonsoft.Json, `Assets/SharkSave`); Easy Save 3 was removed on 30 November 2026 and is no longer needed to compile. Windows player C# assemblies compile; full IL2CPP executable verification remains blocked by the previously reported missing Windows SDK. Unity 6000.5.9f1 successfully compiled both the open project and a separate copy of all C# sources with the same packages.
 
 ## Unity'nin doğrudan paketleri
 
@@ -49,6 +49,7 @@ Aşağıdaki liste Unity'nin yerleşik `com.unity.modules.*` motor modüllerini 
 | `com.unity.ide.visualstudio` | 2.0.26 |
 | `com.unity.inputsystem` | 1.20.0 |
 | `com.unity.multiplayer.center` | 1.0.1 |
+| `com.unity.nuget.newtonsoft-json` | 3.2.2 |
 | `com.unity.pipeline` | 1.0.0 |
 | `com.unity.render-pipelines.universal` | 17.5.0 |
 | `com.unity.test-framework` | 1.7.0 |
@@ -57,7 +58,7 @@ Aşağıdaki liste Unity'nin yerleşik `com.unity.modules.*` motor modüllerini 
 
 ## Kilit dosyasındaki dolaylı paketler
 
-Bunlar diğer paketler tarafından getiriliyor. Özellikle **Newtonsoft.Json 3.2.2**, **NUnit 2.0.5** ve TextMesh Pro'nun uGUI ile gelen içeriği, harici kod kullanımı değerlendirilirken dikkate alınmalı. TextMesh Pro'nun ayrıca `Assets/TextMesh Pro` altında kaynak ve örnek içeriği var; bağımsız bir TMP UPM sürümü manifestte yok.
+Bunlar diğer paketler tarafından getiriliyor. Özellikle **NUnit 2.0.5** ve TextMesh Pro'nun uGUI ile gelen içeriği, harici kod kullanımı değerlendirilirken dikkate alınmalı. TextMesh Pro'nun ayrıca `Assets/TextMesh Pro` altında kaynak ve örnek içeriği var; bağımsız bir TMP UPM sürümü manifestte yok.
 
 | Paket | Version |
 | --- | --- |
@@ -68,7 +69,6 @@ Bunlar diğer paketler tarafından getiriliyor. Özellikle **Newtonsoft.Json 3.2
 | `com.unity.ext.nunit` | 2.1.0 |
 | `com.unity.mathematics` | 1.4.0 |
 | `com.unity.nuget.mono-cecil` | 1.11.6 |
-| `com.unity.nuget.newtonsoft-json` | 3.2.2 |
 | `com.unity.profiling.core` | 1.0.3 |
 | `com.unity.render-pipelines.core` | 17.5.0 |
 | `com.unity.render-pipelines.universal-config` | 17.5.0 |

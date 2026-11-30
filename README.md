@@ -10,7 +10,7 @@ Unity ile geliştirilmiş, vampir ve zindan temalı bir **2D top-down oyun demos
 
 1. Unity Hub üzerinden **6000.5.9f1** Editor sürümünü kur. Hedef platforma göre build modülünü ekle.
 2. Bu depoyu klonla ve kök klasörü Unity Hub'a proje olarak ekle.
-   - **Depoda olmayan lisanslı paketler:** Asset Store lisansı nedeniyle **Easy Save 3** (`Assets/Plugins/Easy Save 3`) ve **PrimeTween** (`Assets/Plugins/PrimeTween`, `Packages/com.kyrylokuzyk.primetween.tgz`) git'e eklenmez. Projeyi açmadan önce ikisini Asset Store'dan kendi hesabınla içe aktar; PrimeTween kurulumu tgz dosyasını `Packages/` altına koyar. Bu paketler olmadan proje derlenmez.
+   - **Depoda olmayan lisanslı paketler:** Asset Store lisansı nedeniyle **PrimeTween** (`Assets/Plugins/PrimeTween`, `Packages/com.kyrylokuzyk.primetween.tgz`) git'e eklenmez. Projeyi açmadan önce Asset Store'dan kendi hesabınla içe aktar; kurulum tgz dosyasını `Packages/` altına koyar. Bu paket olmadan proje derlenmez. Easy Save 3 artık gerekmez.
 3. Paketlerin ve assetlerin içe aktarılmasını bekle. İlk paket çözümlemesinde internet ve Git erişimi gerekir.
 4. `Assets/Scenes/MainMenu.unity` sahnesini aç; Console hatalarını kontrol edip Play Mode'a geç.
 5. Yeni oyun veya mevcut kayıtla devam et akışını kullan. Esc pause açar; ayarlarda bir önceki panele döner.
@@ -24,7 +24,7 @@ Editor sürümünün kaynağı [ProjectVersion.txt](ProjectSettings/ProjectVersi
 | Oyuncu | Yürüme/koşma, dört yön animasyonları, can/hasar/ölüm durumları |
 | Etkileşim | Sandık, anahtar toplama, kilitli kapı ve kapıdan demo bitişi |
 | Envanter | Beş slot, yığınlanabilir eşya desteği, para ve değişiklik olayları |
-| Kayıt | Değiştirilebilir `ISaveStorage`, Easy Save dosyası, metadata, hızlı kayıt ve nesnenin başlangıçta kendi durumunu yüklemesi |
+| Kayıt | Oyundan bağımsız [SharkSave](Assets/SharkSave/README.md): JSON dosyası, metadata, hızlı kayıt, dinamik nesneler ve nesnenin başlangıçta kendi durumunu yüklemesi |
 | Düşman | Unity Behavior grafiği, NavMeshAgent ve NavMeshPlus ile hareket altyapısı |
 | Ses | AudioSource havuzu, müzik, mixer grupları ve PlayerPrefs ses ayarları |
 | Arayüz | Ana menü, HUD, envanter, pause/ayarlar/ölüm panelleri ve PrimeTween geçişleri |
@@ -80,13 +80,13 @@ ProjectSettings/           Unity proje ayarları
 
 Ayrıntılar ve ele alınma sırası: [Mimari ve mevcut durum](docs/architecture.md).
 
-Kayıt sisteminin sınıf sorumlulukları ve yeni bir nesne ekleme akışı [SaveSystem rehberinde](Assets/Scripts/Systems/SaveSystem/README.md) açıklanır. `SceneSaveContext` sahneyi, `GameSaveService` kayıt oturumunu, `ISaveStorage` dosya işlemlerini yönetir. Nesne kimliği tek `SaveableEntity` içindedir.
+Kayıt sistemi oyundan bağımsız [SharkSave](Assets/SharkSave/README.md) klasöründedir; Sharkadula bağlantısı [SaveSystem notlarında](Assets/Scripts/Systems/SaveSystem/README.md). `SharkSaveManager` oturumu ve dosyayı, her sahnedeki `SharkSaveScene` sahneyi ve dinamik nesneleri yönetir. Nesne kimliği `SaveableEntity` içindedir; bir nesne birden fazla `ISavable` bileşeni taşıyabilir.
 
-Yeni kayıtlar format sürümü 2 ile `Application.persistentDataPath/SavesV3/quickSave.es3` dosyasına yazılır; `metadata` ve `data` aynı dosyada ayrı anahtarlardır. Eski `Saves` JSON ve `SavesV2` ES3 dosyaları korunur; yeni sistem bunları okumaz veya dönüştürmez. Bu konum proje klasörü değildir. `GameSaveData.Objects`, bütün nesneleri tek ID tablosunda tutar; mevcut spawner yalnız dinamik ID üyeliğini aynı tabloya kaydeder. Sahne/dinamik nesneler aynı `SaveableEntity` kullanır; kalıcı silme `MarkRemoved` ile bildirilir.
+Yeni kayıtlar format sürümü 3 ile `Application.persistentDataPath/SaveData/quickSave.json` dosyasına yazılır. Eski `Saves`, `SavesV2` ve `SavesV3` dosyaları korunur; yeni sistem bunları okumaz veya dönüştürmez. Bu konum proje klasörü değildir. Kalıcı silme `MarkRemoved` ile bildirilir.
 
-Normal bölüm geçişinde `SceneSaveContext.ChangeScene` önce mevcut sahneyi belleğe collect eder; geri dönüldüğünde durumu korunur. Geçiş otomatik dosya kaydı değildir; F5 bütün oturumu diske yazar. Yeni oyun ve restart bırakılan sahneyi collect etmez. Oyuncu ortak ilerlemesini taşır; bölüm geçişinde hedef giriş konumu, dosyadan devam/restart'ta kayıtlı konum kullanılır.
+Normal bölüm geçişi önce mevcut sahneyi belleğe toplar; geri dönüldüğünde durumu korunur. Geçiş otomatik dosya kaydı değildir; F5 bütün oturumu diske yazar. Yeni oyun ve restart bırakılan sahneyi toplamaz. Oyuncu ortak ilerlemesini taşır; bölüm geçişinde hedef giriş konumu, dosyadan devam/restart'ta kayıtlı konum kullanılır.
 
-Sahne nesneleri ve spawner kayıt kimlikleri bütün build sahnelerinde benzersiz olmalıdır; ortak oyuncu ID'si istisnadır. Prefab kopyaladıktan sonra `Tools > Save System > Fix Duplicate Scene IDs` komutunu çalıştırıp sahneyi kaydet. `Tools > Save System > Validate Build Scene IDs` sahneler arası kontrolü yapar; build öncesinde de çalışır. Prefab GUID'leri değiştirilmez.
+Sahne nesneleri ve sahne kayıt kimlikleri bütün build sahnelerinde benzersiz olmalıdır; global işaretli oyuncu istisnadır. Prefab kopyaladıktan sonra `Tools > SharkSave > Fix Duplicate Scene IDs` komutunu çalıştırıp sahneyi kaydet. `Tools > SharkSave > Validate Build Scene IDs` sahneler arası kontrolü yapar; build öncesinde de çalışır. Prefab GUID'leri değiştirilmez.
 
 ## Geliştirme belgeleri
 
@@ -99,8 +99,8 @@ Eski Copilot yönergeleri ve Memory Bank bu belgelere dönüştürüldü. Yeni �
 
 ## Kullanılan araçlar ve içerikler
 
-VContainer **1.19.0** servis oluşturma ve dependency injection için aktiftir. **AppLifetimeScope** uygulama boyunca yaşayan saf C# servislerini, **SceneLifetimeScope** her sahnenin bileşenlerine injection yapılmasını ve dinamik nesne spawner'ını yönetir. Eski singleton managerlar kaldırıldı. MessagePipe ve VContainer entegrasyonu **1.8.2** kurulu bağımlılıklardır. UniTask **2.5.11**, sahne başlangıcında nesnelerin `Start` aşamasını beklemek için kullanılır. Kurulum sınırları ve tam liste için [bağımlılık envanterine](docs/dependencies.md) bak.
+VContainer **1.19.0** servis oluşturma ve dependency injection için aktiftir. **AppLifetimeScope** uygulama boyunca yaşayan saf C# servislerini, **SceneLifetimeScope** her sahnenin bileşenlerine injection yapılmasını ve SharkSave'in sahne bağlantısını yönetir. Eski singleton managerlar kaldırıldı. MessagePipe ve VContainer entegrasyonu **1.8.2** kurulu bağımlılıklardır. UniTask **2.5.11**, SharkSave'in async API'si ve sahne başlangıcında nesnelerin `Start` aşamasını beklemek için kullanılır. Kurulum sınırları ve tam liste için [bağımlılık envanterine](docs/dependencies.md) bak.
 
-Input System, URP 2D, Addressables, Unity Behavior, AI Navigation/NavMeshPlus, Easy Save 3, uGUI/TextMesh Pro, PrimeTween ve SerializedCollections kullanılıyor. Newtonsoft.Json eski alternatif kayıt sağlayıcısında kalır. LeanTween yalnız `AudioService` ses fade'lerinde kalır. UIEffect ve Rounded Corners paketleri de manifestte yer alıyor.
+Input System, URP 2D, Addressables, Unity Behavior, AI Navigation/NavMeshPlus, Newtonsoft.Json (SharkSave), uGUI/TextMesh Pro, PrimeTween ve SerializedCollections kullanılıyor. LeanTween yalnız `AudioService` ses fade'lerinde kalır. UIEffect ve Rounded Corners paketleri de manifestte yer alıyor.
 
 Eski README, karakterleri “Free Vampire 4-Direction Pixel Character Sprite Pack”, çevreyi “Dungeon Asset Pack” olarak belirtiyordu. Üçüncü taraf lisans ve atıf dosyalarını koru; içerikleri yeniden dağıtmadan önce ilgili lisansları doğrula. Depo kökünde projeye ait bir lisans dosyası bulunmuyor.

@@ -74,26 +74,40 @@ public static class PlayerServiceChecks {
         } finally { UnityEngine.Object.DestroyImmediate(config); }
     }
 
-    public static string InvalidConfigurationStartup() {
+    public static async System.Threading.Tasks.Task<string> InvalidConfigurationStartup() {
         Check(Application.isPlaying, "Play Mode required.");
         var scope = UnityEngine.Object.FindAnyObjectByType<SceneLifetimeScope>();
-        var context = new SceneSaveContext(scope.gameObject.scene, scope.Container.Resolve<GameSaveService>(), scope.Container.Resolve<GameService>());
+        var saves = scope.Container.Resolve<SharkSave.SharkSaveManager>();
+        // Isolated scene: the player reports its failure to this scene's SharkSaveScene, not the running level.
+        var scene = UnityEngine.SceneManagement.SceneManager.CreateScene("InvalidPlayerConfig_" + Guid.NewGuid().ToString("N"));
+        var saveRoot = new GameObject("SharkSaveScene");
+        saveRoot.SetActive(false);
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(saveRoot, scene);
+        typeof(SharkSave.SharkSaveScene).GetField("saveId", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(saveRoot.AddComponent<SharkSave.SharkSaveScene>(), Guid.NewGuid().ToString());
+        SharkSave.Result result = null;
+        void OnRestored(UnityEngine.SceneManagement.Scene s, SharkSave.Result r) { if (s == scene) result = r; }
+        saves.SceneRestored += OnRestored;
         var config = ScriptableObject.CreateInstance<PlayerConfiguration>();
         var go = new GameObject("Invalid player configuration regression");
         go.SetActive(false);
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, scene);
         try {
             typeof(PlayerConfiguration).GetField("maxHealth", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(config, 0);
             var player = go.AddComponent<PlayerController>();
             typeof(PlayerController).GetField("configuration", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(player, config);
-            player.Construct(scope.Container.Resolve<InputService>(), context, scope.Container.Resolve<GameService>(), scope.Container.Resolve<ItemCatalog>());
+            player.Construct(scope.Container.Resolve<InputService>(), saves, scope.Container.Resolve<GameService>(), scope.Container.Resolve<ItemCatalog>());
+            saveRoot.SetActive(true);
             go.SetActive(true);
             Check(!player.enabled, "Invalid configuration must disable the player before callbacks run.");
-            var result = context.ValidateStartup();
-            Check(!result.Success && result.ErrorMessage.Contains("PlayerConfiguration"), "Invalid configuration must fail scene startup with its cause.");
+            for (int i = 0; i < 50 && result == null; i++) await System.Threading.Tasks.Task.Delay(100);
+            Check(result != null && !result.Success && result.ErrorMessage.Contains("PlayerConfiguration"),
+                "Invalid configuration must fail scene startup with its cause: " + result?.ErrorMessage);
             return "PASS: invalid configuration disables player and reports scene startup failure without callback null errors.";
         } finally {
-            UnityEngine.Object.DestroyImmediate(go);
+            saves.SceneRestored -= OnRestored;
             UnityEngine.Object.DestroyImmediate(config);
+            await UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
         }
     }
 }

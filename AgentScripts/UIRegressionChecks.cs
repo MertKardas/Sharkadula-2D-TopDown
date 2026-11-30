@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using SharkSave;
+using Cysharp.Threading.Tasks;
 
 public static class UIRegressionChecks {
     public static string RunAssets() {
@@ -193,25 +195,19 @@ public static class UIRegressionChecks {
 
     public static async Task<string> RunRestartAndHud() {
         Check(Application.isPlaying && UnityEngine.Object.FindAnyObjectByType<GameUI>() != null, "Run restart checks in the gameplay scene.");
-        var manager = Services<GameSaveService>();
-        var serviceField = typeof(GameSaveService).GetField("_storage", BindingFlags.Instance | BindingFlags.NonPublic);
-        var oldService = serviceField.GetValue(manager);
-        var oldData = GetSessionDataForTest(manager);
+        var manager = Services<SharkSaveManager>();
+        var oldStorage = manager.Storage;
         string tempRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../Temp/UIRegressionSaves"));
         string saveDirectory = System.IO.Path.Combine(tempRoot, Guid.NewGuid().ToString("N"));
-        var service = new EasySaveStorage(saveDirectory);
         try {
-            var data = new GameSaveData { ResumeSceneName = "Episode(01)", Objects = CaptureSceneForTest(Services<SceneSaveContext>()) };
-            foreach (var playerData in data.Objects.Values.Select(record => record.State).OfType<PlayerSaveData>()) {
-                playerData.health = playerData.maxHealth;
-                playerData.StateData = new StateData { stateTypeName = typeof(LocomotionState).FullName,
-                    nestedStateData = new StateData { stateTypeName = typeof(IdleState).FullName } };
-            }
-            Check(service.Save(data, new MetaData("restart", "UI regression", DateTime.UtcNow, "test")).Success, "Isolated restart fixture must save.");
-            serviceField.SetValue(manager, service);
+            var savedPlayer = UnityEngine.Object.FindAnyObjectByType<PlayerController>();
+            savedPlayer.Health.Restore(savedPlayer.Health.MaxHealth, savedPlayer.Health.MaxHealth);
+            manager.Storage = new FileSaveStorage(saveDirectory);
+            var saved = await manager.SaveAsync();
+            Check(saved.Success, "Isolated restart fixture must save: " + saved.ErrorMessage);
             var oldUI = UnityEngine.Object.FindAnyObjectByType<GameUI>();
-            Services<GameService>().RestartGame();
-            Services<GameService>().RestartGame();
+            Services<GameService>().RestartGameAsync().Forget();
+            Services<GameService>().RestartGameAsync().Forget();
             await WaitUntil(() => oldUI == null && UnityEngine.Object.FindAnyObjectByType<GameUI>() != null);
             await Task.Delay(300);
             var ui = UnityEngine.Object.FindAnyObjectByType<GameUI>();
@@ -251,14 +247,13 @@ public static class UIRegressionChecks {
                 ui.StatsPanel.gameObject.SetActive(true);
             }
 
-            serviceField.SetValue(manager, new EasySaveStorage(System.IO.Path.Combine(saveDirectory, "empty")));
+            manager.Storage = new FileSaveStorage(System.IO.Path.Combine(saveDirectory, "empty"));
             Services<GameService>().Gameover();
-            Services<GameService>().RestartGame();
+            Services<GameService>().RestartGameAsync().Forget();
             await WaitUntil(() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainMenu" && Time.timeScale == 1f);
-            Check(Time.timeScale == 1f && !manager.HasLoadedGame, "Missing-save restart must return to a usable main menu.");
+            Check(Time.timeScale == 1f && !manager.HasSession, "Missing-save restart must return to a usable main menu.");
         } finally {
-            serviceField.SetValue(manager, oldService);
-            SetSessionDataForTest(manager, oldData);
+            manager.Storage = oldStorage;
             string resolved = System.IO.Path.GetFullPath(saveDirectory);
             if (resolved.StartsWith(tempRoot + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && System.IO.Directory.Exists(resolved))
                 System.IO.Directory.Delete(resolved, true);
@@ -278,12 +273,12 @@ public static class UIRegressionChecks {
         Check(Application.isPlaying, "Run scene-flow checks in Play Mode.");
         var menu = UnityEngine.Object.FindAnyObjectByType<UIManager>();
         Check(menu != null, "Start scene-flow checks in MainMenu.");
-        SetSessionDataForTest(Services<GameSaveService>(), new GameSaveData());
+        Check(Services<SharkSaveManager>().Collect().Success && Services<SharkSaveManager>().HasSession, "MainMenu collect must start a session.");
         menu.LoadNewgameScene();
         menu.LoadNewgameScene();
         await WaitUntil(() => UnityEngine.Object.FindAnyObjectByType<GameUI>() != null);
         await Task.Delay(300);
-        Check(!Services<GameSaveService>().HasLoadedGame, "New Game must discard the in-memory previous save.");
+        Check(!Services<SharkSaveManager>().HasSession, "New Game must discard the in-memory previous save.");
         var ui = UnityEngine.Object.FindAnyObjectByType<GameUI>();
         CheckOnlyPanel(ui, ui.StatsPanel.gameObject);
 
@@ -382,18 +377,5 @@ public static class UIRegressionChecks {
 
     private static void Check(bool condition, string message) {
         if (!condition) throw new Exception("UI regression: " + message);
-    }
-
-    // Fixtures inspect the private session; production callers use LoadGame/Clear.
-    private static GameSaveData GetSessionDataForTest(GameSaveService saves) {
-        return (GameSaveData)typeof(GameSaveService).GetField("_currentData", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(saves);
-    }
-
-    private static void SetSessionDataForTest(GameSaveService saves, GameSaveData data) {
-        typeof(GameSaveService).GetField("_currentData", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(saves, data);
-    }
-
-    private static Dictionary<string, EntitySaveData> CaptureSceneForTest(SceneSaveContext context) {
-        return (Dictionary<string, EntitySaveData>)typeof(SceneSaveContext).GetMethod("Capture", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(context, null);
     }
 }

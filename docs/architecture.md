@@ -4,9 +4,9 @@
 
 ## Başlatma ve sahneler
 
-Build listesi `MainMenu`, `Episode(01)`, `EndGame` sırasındadır. Ana menüde `UIManager`, yeni oyun için ilk sahneyi; devam etmek için `GameSaveService.QuickLoad()` sonrasında kayıtlı sahneyi açar.
+Build listesi `MainMenu`, `Episode(01)`, `EndGame` sırasındadır. Ana menüde `UIManager`, yeni oyun için ilk sahneyi; devam etmek için `GameService.ContinueGameAsync()` (`SharkSaveManager.LoadAsync`) sonrasında kayıtlı sahneyi açar.
 
-`AppLifetimeScope`, VContainerSettings preload assetinin gösterdiği kalıcı prefabdır. GameService, InputService, AudioService, GameSaveService, WorldSaveValidator, ItemCatalog ve ISaveStorage uygulama boyunca yaşar. SceneSaveContext, DynamicObjectSpawner ve ItemDynamicObjectFactory her SceneLifetimeScope içinde yeniden oluşturulur. Global servisler sahne nesnesi veya child scope referansı saklamaz; oyun kodunda statik Instance veya service locator kullanılmaz.
+`AppLifetimeScope`, VContainerSettings preload assetinin gösterdiği kalıcı prefabdır. GameService, InputService, AudioService, ItemCatalog ve aynı prefab üzerindeki `SharkSaveManager` bileşeni uygulama boyunca yaşar. Her SceneLifetimeScope objesinde bir `SharkSaveScene` ve sahneyi GameService'e bağlayan `SceneFlowBridge` entry point'i vardır. Global servisler sahne nesnesi veya child scope referansı saklamaz; oyun kodu SharkSave'e injection ile erişir (taşınabilir SharkSave kodu kendi içinde `SharkSaveManager.Instance` ve `SharkSaveScene.For` kullanır).
 
 Her build sahnesinde `SceneLifetimeScope` vardır; parent uygulama scope'udur. Sahne kökleri ve kapalı paneller ilk kullanımdan önce inject edilir. Sahne değişince child scope kapanır, global servisler korunur. Üç sahne Editor'dan bağımsız başlatılabilir. Global servisler sahne UI/oyuncu referanslarını saklamaz.
 
@@ -41,7 +41,7 @@ assetine bağlıdır. Yeni SO `Create > Sharkadula > Player Configuration` üzer
 oluşturulup controller'a atanabilir. Eski sahnedeki değerler ve ses referansları
 bu varsayılan assete aktarılmıştır. Runtime can, para, eşyalar ve kayıtla
 üzerine yazılan hareket değerleri servislerdedir; paylaşılan SO değiştirilmez.
-Bozuk veya eksik configuration oyuncuyu kapatır ve SceneSaveContext'e başlangıç
+Bozuk veya eksik configuration oyuncuyu kapatır ve sahnenin `SharkSaveScene`'ine başlangıç
 hatası bildirir; oyun input/zamanı açılmadan mevcut güvenli dönüş akışı çalışır.
 
 - `PlayerMovementService`: hız/ivme ayarları ve hız hesabı. `MovementComponent`
@@ -102,31 +102,29 @@ Tuzak hasarı `IDamageable` üzerinden verir, collider ve ses zamanlaması anima
 
 ## Kayıt ve yükleme
 
-15 Kasım 2026 ID tabanlı kayıt düzenlemesi, [tasarım belgesindeki](superpowers/specs/2026-11-15-id-based-save-design.md) genel kabı ve sahne sözlüklerini kaldırır. Ayrıntılı kullanım [SaveSystem rehberinde](../Assets/Scripts/Systems/SaveSystem/README.md).
+30 Kasım 2026'da kayıt sistemi oyundan bağımsız [SharkSave](../Assets/SharkSave/README.md) klasörüne taşındı ve Easy Save yerine Newtonsoft JSON kullanır ([tasarım](superpowers/specs/2026-11-30-portable-save-system-design.md)). Sharkadula bağlantısı [SaveSystem notlarında](../Assets/Scripts/Systems/SaveSystem/README.md).
 
 ```text
-GameSaveData
-  ResumeSceneName
-  Objects[ID] -> EntitySaveData (durum, silinme işareti, varsa prefab/oluşturulma konumu)
-  Objects[spawnerID].State -> SpawnerSaveData (yalnız dinamik ID listesi)
+SaveFile (formatVersion 3, metadata, data)
+  data.ResumeScene
+  data.Objects[ID] -> EntityRecord (removed, global, prefabId, spawn pozu, Components[SaveKey] -> JSON)
+  data.Objects[sceneSaveId].Components["SharkSaveScene"] -> { dynamicIds }
 
-Bölüm geçişi -> SceneSaveContext.ChangeScene -> input/zaman kilidi -> Collect
-  -> aday tablo -> WorldSaveValidator -> bellekte oturumu değiştir -> hedef sahne
-F5 -> aynı toplama -> ISaveStorage.Save -> başarılı yazımdan sonra oturumu değiştir
-Devam/restart -> diskteki tabloyu doğrula -> kayıtlı sahneyi aç -> nesneler kendi ID'sinden Restore
+Bölüm geçişi -> GameService.ChangeScene(scene, CollectForSceneChange) -> input/zaman kilidi -> Collect
+  -> aday tablo -> StructuralValidator + SharkadulaSaveValidator -> bellekte oturumu değiştir -> hedef sahne
+F5 -> SaveAsync: aynı toplama -> doğrulama -> SaveData/quickSave.json (tmp + replace) -> başarıda oturumu değiştir
+Devam/restart -> LoadAsync: dosyayı doğrula -> oturumu değiştir -> kayıtlı sahneyi aç -> entity'ler Start'ta Restore
 ```
 
-`GameSaveService`, uygulama scope'unda saf veri oturumunu ve storage'ı yönetir. Global servis sahne taramaz, scene context/GameObject referansı saklamaz. `SceneSaveContext` güncellemeleri üretir; diğer bölümlerin kayıtları korunur. Collect dosyaya yazmaz. Başarısız collect/yazım önceki oturumu ve bekleyen silinme kararlarını korur. Normal bölüm geçişi collect hatasında başlamaz; input/zaman geri açılır. Yeni oyun, yükleme/restart, menü ve demo bitişi bırakılan sahneyi collect etmez. Async yükleme sırasında eski context'ten dış Collect/F5 reddedilir.
+`SharkSaveManager` oturumu ve `ISaveStorage`'ı (varsayılan `FileSaveStorage`) tutar; sahne taramaz. `SharkSaveScene` aktif sahneyi toplar, dinamik nesne üyeliğini ve bekleyen silinme kararlarını tutar, kayıttaki dinamik nesneleri `Awake`'te oluşturur ve ilk karenin sonunda başlangıcı doğrulayıp `SceneRestored` olayını tetikler. `SceneFlowBridge` bu olayı `GameService.CompleteScene`'e iletir; hata durumunda input/zaman açılmadan ana menüye dönülür. Başarısız doğrulama/yazım oturumu ve bekleyen silinme kararlarını değiştirmez. Kayıt/yükleme sürerken veya sahne başlangıcı bitmeden gelen Collect/F5/yükleme reddedilir.
 
-Tek `SaveableEntity`, sahne ve dinamik nesnelerin kimliğini ve kendi verisini yüklemesini yönetir; tek ISavable hedefi ve açık StateType kuralı korunur. `MarkRemoved`, flag'i yok etmeden önce bildirir; ID/köken context'te başarılı collect'e kadar kalır. Dinamik kaydı ve üyeliği silinir; statik nesnenin silinme işareti saklanır ve yeniden etkinleştirilmesi engellenir. Yalnız kapatma ve sahne boşaltma silinme değildir. Tam toplanan eşya ortak silinme yolunu kullanır. Bildirimsiz Destroy ile kaybolan takipli dinamik nesne collect hatasıdır.
+`SaveableEntity` aynı GameObject'teki bütün `ISavable` bileşenlerini `SaveKey` ile toplar (oyun sınıflarında anahtar = sınıf adı). `MarkRemoved` silmeyi bildirir: dinamik kaydı ve üyeliği silinir, statik nesnenin silinme işareti saklanır. Yalnız kapatma ve sahne boşaltma silinme değildir. Dinamik eşyalar `SharkSaveScene.Spawn` ile, `ItemCatalogPrefabProvider` ve `VContainerInstantiator` üzerinden oluşturulur; prefab kimliği eşya kimliğidir.
 
-Mevcut `DynamicObjectSpawner` sahne scope'unda kendi örnek referanslarını tutar; dosyaya yalnız ID üyeliğini aynı tabloda yazar. Sabit spawner ID'si mevcut `SceneLifetimeScope` üzerinde serialize edilir; yeni kontrolcü bileşeni yoktur. `ItemDynamicObjectFactory`, injection'ı Awake öncesinde, kimliği Start öncesinde atar ve aynı spawner takibine katılır. Factory halen ItemCatalog'daki DropObject prefablarıyla sınırlıdır. Nesneler hedef sahneye aittir; app scope'unda tutulmaz.
+Oyuncu `isGlobal` entity'dir ve `sharkadula.player` kimliğini kullanır. `RestoreReason == SceneTransition` iken hedef sahnenin giriş konumu/sıfır hız/başlangıç durumu uygulanır; dosyadan devam/restart tam Restore yapar.
 
-Oyuncu ortak `sharkadula.player` kimliğini kullanır. Normal geçişte ortak ilerleme taşınır, hedef sahnenin giriş konumu/sıfır hız/başlangıç durumu uygulanır; dosyadan devam/restart tam Restore yapar. Geçiş amacı hedef context boyunca korunur; başlangıçta kapalı oyuncuda kaybolmaz. Diğer nesnelerde başlangıçta kapalı verinin korunması, tek seferlik Restore, envanter DTO izolasyonu ve Restore hatasında oyunu açmadan menüye dönüş sürer.
+`SharkadulaSaveValidator` oyun değerlerini (oyuncu, envanter, eşyalar, durum tipleri, dinamik prefab'ın katalogda olması) bileşen token'larını kendi tiplerine çevirerek doğrular. Sahne ve entity kimlikleri bütün build sahnelerinde benzersizdir; global entity'ler istisnadır. `Tools > SharkSave > Validate Build Scene IDs` build öncesinde de çalışır.
 
-`WorldSaveValidator`, tek tablodaki DTO'ları, ayrılmış oyuncu ID'sini, prefab/konumları, dinamik kayıt-üyelik eşleşmesini ve oyun kurallarını doğrular. Sahne ve spawner ID'leri bütün build sahnelerinde benzersizdir; ortak oyuncu ID'si istisnadır. Mevcut Editor aracındaki Validate Build Scene IDs komutu build öncesinde de çalışır.
-
-`EasySaveStorage`, format sürümü 2 ile `SavesV3/quickSave.es3` içinde metadata/data anahtarlarını tek ES3File/Sync ile yazar. UTC metadata, yol doğrulaması, bozuk tek slotun diğerlerini gizlememesi ve StateData ES3 uzantısı korunur. Eski `Saves` JSON ve `SavesV2` ES3 dosyaları okunmaz, dönüştürülmez veya üzerine yazılmaz. Legacy sağlayıcı aktif değildir. Additive oynanış, yerinde Restore, otomatik dosya kaydı ve genel migration altyapısı kapsam dışıdır.
+Eski `Saves`, `SavesV2` ve `SavesV3` dosyaları okunmaz, dönüştürülmez veya üzerine yazılmaz. Additive oynanış, yerinde Restore, otomatik dosya kaydı ve genel migration altyapısı kapsam dışıdır.
 
 ## UI ve ses
 
@@ -151,13 +149,12 @@ Bunlar statik incelemede görülen durumlardır; bu belge düzenlemesinde düzel
 
 | Öncelik | Konum | Mevcut sorun | İlk doğrulama / küçük çözüm |
 | --- | --- | --- | --- |
-| 1 | Eski alternatif `SaveService.Save` | JSON algoritması doğrudan dosyaya yazar; aktif Easy Save akışı bunu kullanmaz. | Eski sağlayıcıda geliştirme yapılmayacak; yeniden seçilirse bu sınır dikkate alınmalı. |
-| 2 | Sahne kopyalarının kimlikleri | Kopyalanan prefablar aynı kayıt kimliğini taşıyabilir; runtime kayıt bunu reddeder. Episode(01)'de dört kopyanın kimliği ayrıldı. | Kopyalama sonrası `Tools > Save System > Fix Duplicate Scene IDs` çalıştırıp sahneyi kaydet. |
+| 2 | Sahne kopyalarının kimlikleri | Kopyalanan prefablar aynı kayıt kimliğini taşıyabilir; runtime kayıt bunu reddeder. Episode(01)'de dört kopyanın kimliği ayrıldı. | Kopyalama sonrası `Tools > SharkSave > Fix Duplicate Scene IDs` çalıştırıp sahneyi kaydet. |
 | 2 | Test altyapısı | UI için elle tetiklenen MCP regresyon kontrolleri var; otomatik test/CI akışı yok. | Kontrolleri otomatikleştir; daha geniş kayıt ve dolu envanter senaryolarını kapsa. |
 
 ## Yeniden düzenleme sınırı
 
-Temizlik ve mimari değişikliklerini ayrı, küçük kapsamlarla uygula. UI ve DI geçişlerinden sonra 14 Kasım 2026 Easy Save tasarımı uygulandı; 15 Kasım 2026 [ID tabanlı sadeleştirme](superpowers/specs/2026-11-15-id-based-save-design.md) bu yapının veri modelini değiştirdi. Bu kayıt geçişi dışında paket yükseltme veya dosya temizliği yapılmadı.
+Temizlik ve mimari değişikliklerini ayrı, küçük kapsamlarla uygula. UI ve DI geçişlerinden sonra 14 Kasım 2026 Easy Save tasarımı uygulandı; 15 Kasım 2026 [ID tabanlı sadeleştirme](superpowers/specs/2026-11-15-id-based-save-design.md) bu yapının veri modelini değiştirdi; 30 Kasım 2026 [SharkSave](superpowers/specs/2026-11-30-portable-save-system-design.md) sistemi taşınabilir klasöre ve JSON'a geçirdi. Bu kayıt geçişleri dışında paket yükseltme veya dosya temizliği yapılmadı.
 
 Dosya adayları ve referans bulguları için [temizlik raporuna](cleanup.md), çalışma kuralları için [CLAUDE.md](../CLAUDE.md) dosyasına bak.
 
@@ -168,6 +165,7 @@ Dosya adayları ve referans bulguları için [temizlik raporuna](cleanup.md), ç
 - `Assets/Scripts/World`: tuzak/çevre/görsel davranışlar; `Interactables` altında kapı ve sandık.
 - `Assets/Scripts/UI`: `MainMenu`, `InGame`, `Inventory`, `EndGame`, `Common`.
 - `Assets/Scripts/Systems`: `Audio`, `Input`, `SaveSystem`, `StateMachine`, `DependencyInjection`.
+- `Assets/SharkSave`: oyundan bağımsız kayıt sistemi (`Runtime`, `Runtime/Savers`, `Editor`).
 - `Player`, `Interfaces` ve kayıt modellerinin mevcut ayrımı korunur.
 
-Önceki klasör taşımaları mevcut meta GUID kimlikleriyle yapılmıştır. Easy Save geçişi yeni kayıt şeması kullanır; eski JSON kayıtlarıyla otomatik uyumluluk yoktur. Mevcut oyun DTO ve state tür adları korunur.
+Önceki klasör taşımaları mevcut meta GUID kimlikleriyle yapılmıştır. SharkSave yeni kayıt şeması kullanır; eski Easy Save/JSON kayıtlarıyla otomatik uyumluluk yoktur. Mevcut oyun DTO ve state tür adları korunur.

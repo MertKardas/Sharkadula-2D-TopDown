@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine.AddressableAssets;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using SharkSave;
 
 public sealed class ItemCatalog : IDisposable {
     private readonly Dictionary<string, ItemData> _items = new Dictionary<string, ItemData>(StringComparer.Ordinal);

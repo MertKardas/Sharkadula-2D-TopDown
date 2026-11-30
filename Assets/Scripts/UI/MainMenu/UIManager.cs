@@ -1,3 +1,5 @@
+using Cysharp.Threading.Tasks;
+using SharkSave;
 using UnityEngine;
 using UnityEngine.UI;
 using VContainer;
@@ -7,20 +9,25 @@ public class UIManager : MonoBehaviour {
     [SerializeField] private Button resumeGameButton;
     [SerializeField] private Button firstSelectedButton;
     private GameService _game;
-    private GameSaveService _saves;
+    private SharkSaveManager _saves;
     private bool _started;
 
     [Inject]
-    public void Construct(GameService game, GameSaveService saves) {
+    public void Construct(GameService game, SharkSaveManager saves) {
         _game = game;
         _saves = saves;
     }
 
     private void OnEnable() {
-        var result = _saves.LoadAllMetadata(out var metadatas);
-        if (!result.Success) Debug.LogError(result.ErrorMessage);
-        resumeGameButton.interactable = result.Success && metadatas.Length > 0;
+        resumeGameButton.interactable = false;
+        RefreshResumeAsync().Forget();
         if (_started) UISelection.Select(gameObject, firstSelectedButton);
+    }
+
+    private async UniTaskVoid RefreshResumeAsync() {
+        var result = await _saves.ListAsync();
+        if (!result.Success) Debug.LogError(result.ErrorMessage);
+        if (this != null) resumeGameButton.interactable = result.Success && result.Value.Count > 0;
     }
 
     private void Start() {
@@ -30,8 +37,10 @@ public class UIManager : MonoBehaviour {
 
     public void LoadNewgameScene() { _game.StartNewGame(firstLevel); }
 
-    public void ResumeGame() {
-        var result = _game.ContinueGame();
+    public void ResumeGame() => ResumeGameAsync().Forget();
+
+    private async UniTaskVoid ResumeGameAsync() {
+        var result = await _game.ContinueGameAsync();
         if (!result.Success) Debug.LogError("Failed to load save: " + result.ErrorMessage);
     }
 

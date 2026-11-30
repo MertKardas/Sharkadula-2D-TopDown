@@ -8,7 +8,7 @@ Commit mesajı, commit yazarı/committer, PR başlığı/açıklaması, kod yoru
 
 ## Başlangıç
 
-- Önce [README.md](README.md), sonra işin gerektirdiği bölüm için [docs/architecture.md](docs/architecture.md) oku. Kayıt işlerinde [kayıt sistemi notları](Assets/Scripts/Systems/SaveSystem/README.md), temizlikte [docs/cleanup.md](docs/cleanup.md), paketlerde [docs/dependencies.md](docs/dependencies.md).
+- Önce [README.md](README.md), sonra işin gerektirdiği bölüm için [docs/architecture.md](docs/architecture.md) oku. Kayıt işlerinde [SharkSave rehberi](Assets/SharkSave/README.md) ve [Sharkadula kayıt notları](Assets/Scripts/Systems/SaveSystem/README.md), temizlikte [docs/cleanup.md](docs/cleanup.md), paketlerde [docs/dependencies.md](docs/dependencies.md).
 - Belgeler kodun özetidir. Çelişkide kodu, sahne/prefab bağlantılarını ve `Packages/` dosyalarını esas al, belgeyi güncelle.
 - Temizlik listesindeki adayları otomatik silme.
 
@@ -18,11 +18,11 @@ Commit mesajı, commit yazarı/committer, PR başlığı/açıklaması, kod yoru
 - Yeniden düzenlenmekte olan eski, tek oyunculu 2D top-down demo. Build sırası: `MainMenu` → `Episode(01)` → `EndGame`.
 - **Oyuncu:** `Assets/Scripts/Player/PlayerController.cs` giriş/yaşam döngüsünü bağlar ve kendi `PlayerServices` grubunu oluşturur; oyuncu servisleri VContainer'a kayıtlı değildir. `Services` mantık, `Components` Unity adaptörleri, `States` hiyerarşik durumlar, `Persistence` kayıt adaptörü, `Configuration` ayarlar (`PlayerConfiguration` SO; runtime durumu SO'ya yazılmaz).
 - **Sistemler:** `Assets/Scripts/Systems` → `Audio`, `Input`, `SaveSystem`, `DependencyInjection` (`AppLifetimeScope`, `SceneLifetimeScope`), `StateMachine`, `GameService`.
-- **Kayıt:** `SaveSystem/{Core,Game,Storage,Unity,Legacy}`; aktif sağlayıcı `EasySaveStorage` (`ISaveStorage`). Eski model sınıfları `Assets/Scripts/Models/GameSaveModels` altında.
+- **Kayıt:** oyundan bağımsız `Assets/SharkSave` (`SharkSave` namespace; Newtonsoft JSON, `SaveData/quickSave.json`); Sharkadula bağlantısı `Systems/SaveSystem` (doğrulayıcı, VContainer/katalog köprüleri). Oyun durum DTO'ları `Assets/Scripts/Models/GameSaveModels` altında.
 - **UI:** `Assets/Scripts/UI/{MainMenu,InGame,Inventory,EndGame,Common}`; geçişler PrimeTween ile. LeanTween yalnızca `AudioService` ses fade'lerinde.
 - **Dünya/düşman/eşya:** `World`, `Enemy` (Unity Behavior grafiği + `EnemyMovement`; oyuncunun durum makinesini kullanmaz), `Items` (`ItemCatalog`, Addressables `Item` etiketi).
-- Projeye ait asmdef yok; oyun kodu `Assembly-CSharp`, editor araçları `Assets/Editor`.
-- **Depoda olmayan lisanslı paketler:** Easy Save 3 ve PrimeTween (`.gitignore`). Depo herkese açık; bunları veya başka Asset Store içeriğini commit etme.
+- Projeye ait asmdef yok; oyun kodu `Assembly-CSharp`, editor araçları `Editor` klasörlerinde (şu an `Assets/SharkSave/Editor`).
+- **Depoda olmayan lisanslı paket:** PrimeTween (`.gitignore`). Depo herkese açık; bunları veya başka Asset Store içeriğini commit etme.
 
 ## Çalışma ilkeleri
 
@@ -40,7 +40,7 @@ Belge temizliğini mimari yeniden yazıma çevirme.
 - `Assets/InputSystem_Actions.cs` üretilmiştir; binding değişikliği `.inputactions` kaynağında yapılır, Unity yeniden üretir.
 - Kayıt formatı ve `SaveableEntity` kimlikleri: `.claude/rules/save-system.md`.
 - `Assets/ThirdParty`, `Assets/Plugins`, `Assets/TextMesh Pro` dağıtım kodudur; uygulama kodu gibi düzenleme. Örnekleri runtime bağımlılıklarından ayır.
-- Runtime koduna `UnityEditor` veya NUnit bağımlılığı ekleme (gerekirse `#if UNITY_EDITOR` ya da `Assets/Editor`).
+- Runtime koduna `UnityEditor` veya NUnit bağımlılığı ekleme (gerekirse `#if UNITY_EDITOR` ya da bir `Editor` klasörü).
 - Fizik `FixedUpdate`'te; pause sırasında çalışan UI geçişleri ölçeklenmemiş zaman kullanır. Abonelikleri uygun yaşam döngüsünde kaldır.
 - Kullanıcı genelindeki yapay zeka/skill ayarlarını bu depoya kopyalama; proje ayarları yalnızca `.claude/` altında.
 

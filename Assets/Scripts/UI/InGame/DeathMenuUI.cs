@@ -1,3 +1,5 @@
+using Cysharp.Threading.Tasks;
+using SharkSave;
 using VContainer;
 using UnityEngine;
 using UnityEngine.UI;
@@ -5,10 +7,10 @@ using UnityEngine.UI;
 public class DeathMenuUI : MonoBehaviour
 {
     private GameService _game;
-    private GameSaveService _saves;
+    private SharkSaveManager _saves;
 
     [Inject]
-    public void Construct(GameService game, GameSaveService saves) {
+    public void Construct(GameService game, SharkSaveManager saves) {
         _game = game;
         _saves = saves;
     }
@@ -17,14 +19,19 @@ public class DeathMenuUI : MonoBehaviour
 
     private void OnEnable() {
         if (restartButton == null) return;
-        var result = _saves.LoadAllMetadata(out var metadata);
+        restartButton.gameObject.SetActive(false);
+        RefreshRestartAsync().Forget();
+    }
+
+    private async UniTaskVoid RefreshRestartAsync() {
+        var result = await _saves.ListAsync();
         if (!result.Success) Debug.LogError(result.ErrorMessage);
-        restartButton.gameObject.SetActive(result.Success && metadata.Length > 0);
+        if (this != null && isActiveAndEnabled) restartButton.gameObject.SetActive(result.Success && result.Value.Count > 0);
     }
 
     public void RestartLevel()
     {
-        _game.RestartGame();
+        _game.RestartGameAsync().Forget();
     }
     public void ReturnToMainMenu()
     {

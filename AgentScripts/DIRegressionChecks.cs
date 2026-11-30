@@ -3,7 +3,8 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Collections.Generic;
-using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using SharkSave;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -21,11 +22,12 @@ public static class DIRegressionChecks {
         var scope = UnityEngine.Object.FindAnyObjectByType<SceneLifetimeScope>();
         Check(scope != null && scope.Parent is AppLifetimeScope && scope.Container != null, "Scene scope must inherit the app scope.");
         Check(UnityEngine.Object.FindObjectsByType<AppLifetimeScope>().Length == 1, "Exactly one root must exist.");
-        var services = new[] { typeof(GameService), typeof(InputService), typeof(AudioService), typeof(GameSaveService), typeof(ItemCatalog) };
-        foreach (var type in services) {
-            Check(!typeof(MonoBehaviour).IsAssignableFrom(type), "Service must be a plain C# class: " + type.Name);
+        var plain = new[] { typeof(GameService), typeof(InputService), typeof(AudioService), typeof(ItemCatalog) };
+        var services = plain.Append(typeof(SharkSaveManager)).ToArray();
+        foreach (var type in plain) Check(!typeof(MonoBehaviour).IsAssignableFrom(type), "Service must be a plain C# class: " + type.Name);
+        foreach (var type in services)
             Check(ReferenceEquals(scope.Container.Resolve(type), scope.Parent.Container.Resolve(type)), "Scene must share root instance: " + type.Name);
-        }
+        Check(SharkSaveScene.For(scope.gameObject.scene)?.gameObject == scope.gameObject, "Scene scope object must carry the SharkSaveScene.");
         foreach (var root in scope.gameObject.scene.GetRootGameObjects()) {
             foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(true)) {
                 Check(component != null, "Scene has a missing script.");
@@ -41,26 +43,24 @@ public static class DIRegressionChecks {
     public static async Task<string> RunLifetimes() {
         CheckScene();
         var scene = UnityEngine.Object.FindAnyObjectByType<SceneLifetimeScope>();
-        var sceneContext = scene.Container.Resolve<SceneSaveContext>();
-        var sceneFactory = scene.Container.Resolve<IDynamicObjectFactory>();
+        var sceneSave = SharkSaveScene.For(scene.gameObject.scene);
         var root = scene.Parent;
         var resolver = root.Container;
         var game = resolver.Resolve<GameService>();
         var input = resolver.Resolve<InputService>();
         var audio = resolver.Resolve<AudioService>();
-        var saves = resolver.Resolve<GameSaveService>();
+        var saves = resolver.Resolve<SharkSaveManager>();
         var catalog = resolver.Resolve<ItemCatalog>();
         game.StartNewGame("Episode(01)");
         await WaitForScene("Episode(01)");
         CheckScene();
         Check(scene == null, "Previous scene scope must be destroyed.");
         var next = UnityEngine.Object.FindAnyObjectByType<SceneLifetimeScope>();
-        Check(!ReferenceEquals(next.Container.Resolve<SceneSaveContext>(), sceneContext)
-            && !ReferenceEquals(next.Container.Resolve<IDynamicObjectFactory>(), sceneFactory),
-            "Each scene must own a new save context and dynamic factory.");
+        Check(sceneSave == null && SharkSaveScene.For(next.gameObject.scene) != null,
+            "Each scene must own a new SharkSaveScene.");
         Check(next.Parent == root && ReferenceEquals(next.Container.Resolve<GameService>(), game), "GameService must survive a scene change.");
         Check(ReferenceEquals(next.Container.Resolve<InputService>(), input) && ReferenceEquals(next.Container.Resolve<AudioService>(), audio)
-            && ReferenceEquals(next.Container.Resolve<GameSaveService>(), saves) && ReferenceEquals(next.Container.Resolve<ItemCatalog>(), catalog), "All global services must survive.");
+            && ReferenceEquals(next.Container.Resolve<SharkSaveManager>(), saves) && ReferenceEquals(next.Container.Resolve<ItemCatalog>(), catalog), "All global services must survive.");
         var sound = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioData>("Assets/Audio/Audios/HoverSound.asset");
         var source = audio.PlaySound(sound);
         Check(source.transform.IsChildOf(root.transform), "Pooled sources belong to the root scope.");
@@ -76,7 +76,7 @@ public static class DIRegressionChecks {
         return "PASS: global service identity across three scenes, scene-scope destruction, injected inactive objects and audio Tick cleanup.";
     }
 
-    public static async Task<string> RunLegacySaveAndDynamicItem() {
+    public static async Task<string> RunDynamicItem() {
         CheckScene();
         var scope = UnityEngine.Object.FindAnyObjectByType<SceneLifetimeScope>();
         var game = scope.Container.Resolve<GameService>();
@@ -84,60 +84,38 @@ public static class DIRegressionChecks {
         await WaitForScene("Episode(01)");
         scope = UnityEngine.Object.FindAnyObjectByType<SceneLifetimeScope>();
         var catalog = scope.Container.Resolve<ItemCatalog>();
-        var saves = scope.Container.Resolve<GameSaveService>();
-        var context = scope.Container.Resolve<SceneSaveContext>();
-        var previousData = GetSessionDataForTest(saves);
-        var spawner = scope.Container.Resolve<DynamicObjectSpawner>();
+        var saves = scope.Container.Resolve<SharkSaveManager>();
         var item = UnityEditor.AssetDatabase.FindAssets("t:ItemData")
             .Select(g => UnityEditor.AssetDatabase.LoadAssetAtPath<ItemData>(UnityEditor.AssetDatabase.GUIDToAssetPath(g)))
             .First(i => i.Prefab != null && i.Prefab.GetComponent<DropObject>() != null);
-        var settings = new SaveSystemSettings(null);
-        string json = "{\"$type\":\"InventoryItem, Assembly-CSharp\",\"item\":\"" + item.ID + "\",\"quantity\":2}";
-        var legacy = JsonConvert.DeserializeObject<InventoryItem>(json, settings.jsonSettings);
-        Check(legacy.itemData == null, "Old JSON must deserialize without service lookup.");
+        var stored = (InventoryItem)SaveSerializer.FromToken(JToken.Parse("{\"item\":\"" + item.ID + "\",\"quantity\":2}"), typeof(InventoryItem));
+        Check(stored.itemData == null, "Saved inventory JSON must deserialize without service lookup.");
         var player = UnityEngine.Object.FindAnyObjectByType<PlayerController>();
-        var original = player.Inventory.GetInventory();
-        GameObject spawned = null;
-        GameObject restored = null;
-        string id = "di-regression-" + Guid.NewGuid().ToString("N");
-        try {
-            player.Inventory.LoadInventory(new List<InventoryItem> { legacy });
-            Check(legacy.itemData == null && ReferenceEquals(player.Inventory.GetInventory()[0].itemData, catalog.GetItem(item.ID)),
-                "Live inventory must bind to the catalog without mutating loaded data.");
-            spawned = scope.Container.Resolve<IDynamicObjectFactory>().Create(item.ID, id, new Vector3(10000f, 10000f)).gameObject;
-            var drop = spawned.GetComponent<DropObject>();
-            drop.Initialize(item, 2);
+        player.Inventory.LoadInventory(new List<InventoryItem> { stored });
+        Check(stored.itemData == null && ReferenceEquals(player.Inventory.GetInventory()[0].itemData, catalog.GetItem(item.ID)),
+            "Live inventory must bind to the catalog without mutating loaded data.");
 
-            CheckInjectedDrop(drop, scope.Container);
-            await Task.Delay(100);
-            var data = new GameSaveData { ResumeSceneName = "Episode(01)", Objects = CaptureSceneForTest(context) };
-            var decoded = JsonConvert.DeserializeObject<GameSaveData>(JsonConvert.SerializeObject(data, settings.jsonSettings), settings.jsonSettings);
-            Check(decoded.Objects.Values.Select(record => record.State).OfType<PlayerSaveData>().Any(), "Existing PlayerSaveData type identity must survive round-trip.");
-            UnityEngine.Object.Destroy(spawned);
-            await Task.Delay(100);
-            var instances = (Dictionary<string, SaveableEntity>)typeof(DynamicObjectSpawner).GetField("_instances", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(spawner);
-            instances.Remove(id);
-            SetSessionDataForTest(saves, decoded);
-            spawner.Spawn();
-            spawner.Spawn();
-            await Task.Delay(100);
-            var entity = UnityEngine.Object.FindObjectsByType<SaveableEntity>(FindObjectsInactive.Include).Single(e => e.UniqueId == id);
-            restored = entity.gameObject;
-            Check(restored.scene == scope.gameObject.scene, "Restored world items must belong to the gameplay scene, not the persistent root.");
-            CheckInjectedDrop(restored.GetComponent<DropObject>(), scope.Container);
-            Check(restored.GetComponent<DropObject>().Collect(player).quantity == 2, "Restored dynamic item must keep its quantity.");
-            Check(player.Inventory.GetInventory()[0].itemData == item, "Restored inventory must be usable.");
-            Check(CaptureSceneForTest(context).ContainsKey(id), "Restored world items must participate in the next save.");
-            game.ReturnToMainMenu();
-            await WaitForScene("MainMenu");
-            Check(restored == null, "Restored world items must be destroyed with the gameplay scene.");
-        } finally {
-            SetSessionDataForTest(saves, previousData);
-            if (player != null) player.Inventory.LoadInventory(original);
-            if (spawned != null) UnityEngine.Object.Destroy(spawned);
-            if (restored != null) UnityEngine.Object.Destroy(restored);
-        }
-        return "PASS: legacy InventoryItem JSON, catalog rebinding, save type round-trip and injected dynamic item restore; no real files written.";
+        var spawned = SharkSaveScene.For(scope.gameObject.scene).Spawn(item.ID, new Vector3(10000f, 10000f), Quaternion.identity);
+        var id = spawned.UniqueId;
+        var drop = spawned.GetComponent<DropObject>();
+        drop.Initialize(item, 2);
+        CheckInjectedDrop(drop, scope.Container);
+        Check(spawned.gameObject.scene == scope.gameObject.scene, "Spawned items must belong to the gameplay scene.");
+        await Task.Delay(100);
+        Check(game.ChangeScene("Episode(01)", saves.CollectForSceneChange).Success, "Scene change with collect must start.");
+        await WaitForRestore(saves, "Episode(01)");
+        Check(spawned == null, "The old scene's item must be destroyed.");
+        scope = UnityEngine.Object.FindAnyObjectByType<SceneLifetimeScope>();
+        var restored = UnityEngine.Object.FindObjectsByType<SaveableEntity>(FindObjectsInactive.Include).Single(e => e.UniqueId == id);
+        Check(restored.gameObject.scene == scope.gameObject.scene, "Restored world items must belong to the gameplay scene, not the persistent root.");
+        Check(restored.PrefabId == item.ID, "Restored item must keep its prefab ID.");
+        CheckInjectedDrop(restored.GetComponent<DropObject>(), scope.Container);
+        Check(restored.GetComponent<DropObject>().Collect(player).quantity == 2, "Restored dynamic item must keep its quantity.");
+        Check(saves.Collect().Success && saves.Current.Objects.ContainsKey(id), "Restored world items must participate in the next collect.");
+        game.ReturnToMainMenu();
+        await WaitForScene("MainMenu");
+        Check(restored == null, "Restored world items must be destroyed with the gameplay scene.");
+        return "PASS: inventory JSON catalog rebinding, injected dynamic item spawn, scene-transition restore and destruction; no files written.";
     }
 
     private static void CheckInjectedDrop(DropObject drop, IObjectResolver resolver) {
@@ -146,29 +124,52 @@ public static class DIRegressionChecks {
                 Check(ReferenceEquals(field.GetValue(drop), resolver.Resolve(field.FieldType)), "Dynamic drop injection: " + field.Name);
     }
 
-    public static string RunInvalidSaveRegression() {
+    public static async Task<string> RunInvalidSaveRegression() {
         Check(Application.isPlaying, "Run validation checks in Play Mode.");
-        var resolver = UnityEngine.Object.FindAnyObjectByType<SceneLifetimeScope>().Container;
+        var saves = UnityEngine.Object.FindAnyObjectByType<SceneLifetimeScope>().Container.Resolve<SharkSaveManager>();
         string tempRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../Temp/DIWork/Validation"));
         string folder = System.IO.Path.Combine(tempRoot, Guid.NewGuid().ToString("N"));
+        var previousStorage = saves.Storage;
+        var disk = new FileSaveStorage(folder);
+        saves.Storage = disk;
         try {
-            var disk = new EasySaveStorage(folder);
-            var coordinator = new GameSaveService(disk, resolver.Resolve<WorldSaveValidator>());
-            var previous = new GameSaveData();
-            SetSessionDataForTest(coordinator, previous);
-            var data = new GameSaveData { ResumeSceneName = "Episode(01)" };
-            data.Objects[GameSaveService.PlayerId] = new EntitySaveData { State = new PlayerSaveData { health = 10, maxHealth = 10, items = new List<InventoryItem> { new InventoryItem("__unknown_item__", 1) } } };
-            Check(disk.Save(data, new MetaData("invalid", "DI test", DateTime.UtcNow, "test")).Success, "Validation fixture must save.");
-            Check(!coordinator.LoadGame("invalid").Success && ReferenceEquals(GetSessionDataForTest(coordinator), previous), "Unknown items must fail without replacing current data.");
-            data.Objects[GameSaveService.PlayerId] = null;
-            Check(disk.Save(data, new MetaData("invalid", "DI test", DateTime.UtcNow, "test")).Success, "Invalid scene fixture must save.");
-            Check(!coordinator.LoadGame("invalid").Success && ReferenceEquals(GetSessionDataForTest(coordinator), previous), "Invalid scene data must fail without replacing current data.");
+            var before = saves.Current;
+            var data = new SaveData { ResumeScene = "Episode(01)" };
+            var player = new EntityRecord { Global = true };
+            player.Components[nameof(PlayerController)] = SaveSerializer.ToToken(new PlayerSaveData {
+                health = 10, maxHealth = 10, items = new List<InventoryItem> { new InventoryItem("__unknown_item__", 1) } });
+            data.Objects[PlayerController.SaveId] = player;
+            Check((await disk.WriteAsync("quickSave", SaveSerializer.Serialize(File(data), false))).Success, "Validation fixture must save.");
+            Check(!(await saves.LoadAsync()).Success && ReferenceEquals(saves.Current, before), "Unknown items must fail without replacing current data.");
+            data.ResumeScene = "__missing_scene__";
+            data.Objects.Clear();
+            Check((await disk.WriteAsync("quickSave", SaveSerializer.Serialize(File(data), false))).Success, "Invalid scene fixture must save.");
+            Check(!(await saves.LoadAsync()).Success && ReferenceEquals(saves.Current, before), "Invalid scene data must fail without replacing current data.");
         } finally {
+            saves.Storage = previousStorage;
             string resolved = System.IO.Path.GetFullPath(folder);
             if (resolved.StartsWith(tempRoot + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && System.IO.Directory.Exists(resolved))
                 System.IO.Directory.Delete(resolved, true);
         }
         return "PASS: unknown item and invalid scene data return failure without overwriting loaded game; real saves untouched.";
+    }
+
+    private static SaveFile File(SaveData data) => new() {
+        FormatVersion = SaveFile.CurrentFormatVersion, Data = data,
+        Metadata = new SaveMetadata { Slot = "quickSave", DisplayName = "DI test", GameVersion = "test", SavedAtUtc = DateTime.UtcNow }
+    };
+
+    private static async Task WaitForRestore(SharkSaveManager saves, string name) {
+        Result result = null;
+        void OnRestored(UnityEngine.SceneManagement.Scene scene, Result r) { if (scene.name == name) result = r; }
+        saves.SceneRestored += OnRestored;
+        try {
+            for (int i = 0; i < 100 && result == null; i++) await Task.Delay(100);
+        } finally {
+            saves.SceneRestored -= OnRestored;
+        }
+        Check(result != null && result.Success, $"{name} must restore: {result?.ErrorMessage ?? "timeout"}");
+        await Task.Delay(150);
     }
 
     private static async Task WaitForScene(string name) {
@@ -184,18 +185,5 @@ public static class DIRegressionChecks {
 
     private static void Check(bool condition, string message) {
         if (!condition) throw new Exception("DI regression: " + message);
-    }
-
-    // Fixtures inspect the private session; production callers use LoadGame/Clear.
-    private static GameSaveData GetSessionDataForTest(GameSaveService saves) {
-        return (GameSaveData)typeof(GameSaveService).GetField("_currentData", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(saves);
-    }
-
-    private static void SetSessionDataForTest(GameSaveService saves, GameSaveData data) {
-        typeof(GameSaveService).GetField("_currentData", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(saves, data);
-    }
-
-    private static Dictionary<string, EntitySaveData> CaptureSceneForTest(SceneSaveContext context) {
-        return (Dictionary<string, EntitySaveData>)typeof(SceneSaveContext).GetMethod("Capture", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(context, null);
     }
 }
