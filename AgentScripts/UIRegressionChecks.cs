@@ -46,7 +46,7 @@ public static class UIRegressionChecks {
             var transition = new UnityEditor.SerializedObject(UnityEditor.AssetDatabase.LoadAssetAtPath<UITransition>("Assets/UI/StandardTransition.asset"));
             Check(transition.FindProperty("fromEaseType").intValue == (int)PrimeTween.Ease.InOutQuad &&
                 transition.FindProperty("toEaseType").intValue == (int)PrimeTween.Ease.InOutQuad, "Transition easing must preserve InOutQuad.");
-            var door = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Door .prefab");
+            var door = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Door.prefab");
             var highlight = new UnityEditor.SerializedObject(door.GetComponentInChildren<SquareHighlight>(true));
             Check(highlight.FindProperty("easeType").intValue == (int)PrimeTween.Ease.InOutSine, "Highlight easing must preserve InOutSine.");
         } finally {

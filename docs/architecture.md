@@ -10,6 +10,8 @@ Build listesi `MainMenu`, `Episode(01)`, `EndGame` sırasındadır. Ana menüde 
 
 Her build sahnesinde `SceneLifetimeScope` vardır; parent uygulama scope'udur. Sahne kökleri ve kapalı paneller ilk kullanımdan önce inject edilir. Sahne değişince child scope kapanır, global servisler korunur. Üç sahne Editor'dan bağımsız başlatılabilir. Global servisler sahne UI/oyuncu referanslarını saklamaz.
 
+`Episode(01)` hiyerarşisi: kökte `SceneLifetimeScope` (kök kalmalı; DI diğer kökleri inject eder) ve sırasıyla `[Systems]` (EventSystem, Ambience, GlobalVolume, NavMesh), `[Camera]` (MainCamera, FollowCamera, CameraBounds), `[Level]` (Grid: Ground/Walls/WallsTop, Decoration, Lights), `[Player]`, `[Saveables]` (Chests, Door_Exit, Key_01, Traps) ve `[UI]` (Canvas: HUD, Menus, FadeOverlay) grupları. Kod sahne nesnelerini adla ya da yolla aramaz; bağlantılar Inspector referansıdır. Sahnedeki tek `AudioListener` oyuncudadır.
+
 `AudioConfiguration` mevcut mixer/grup referanslarını tutar. `AudioService` ses kaynaklarını root altında oluşturur, havuz takibini VContainer `ITickable` ile yapar. Input, Addressables handle'ı, sesler ve sahne aboneliği sahipleri tarafından `IDisposable` ile temizlenir.
 
 ## Oyuncu ve durum makinesi
