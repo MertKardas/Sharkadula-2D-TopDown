@@ -77,8 +77,16 @@ namespace SharkSave {
 
         internal EntityRecord GetRecord(string id) => SharkSaveManager.Instance.GetRecord(id);
 
-        public SaveableEntity Spawn(string prefabId, Vector3 position, Quaternion rotation) =>
-            Create(prefabId, Guid.NewGuid().ToString(), position, rotation);
+        public SaveableEntity Spawn(string prefabId, Vector3 position, Quaternion rotation) {
+            RequireAuthority();
+            return Create(prefabId, Guid.NewGuid().ToString(), position, rotation);
+        }
+
+        // Clients get spawns and removals from the network, not from SharkSave.
+        private static void RequireAuthority() {
+            if (!SharkSaveManager.Instance.IsAuthority())
+                throw new InvalidOperationException("Only the save authority (single player or host) can spawn or remove saveable objects.");
+        }
 
         private SaveableEntity Create(string prefabId, string id, Vector3 position, Quaternion rotation) {
             var prefab = PrefabProvider?.GetPrefab(prefabId);
@@ -113,6 +121,7 @@ namespace SharkSave {
             _dynamic.TryGetValue(entity.UniqueId, out var tracked) && ReferenceEquals(entity, tracked);
 
         internal void MarkRemoved(SaveableEntity entity) {
+            RequireAuthority();
             if (this == null || entity.gameObject.scene != _scene) throw new InvalidOperationException("The entity does not belong to this scene.");
             if (entity.IsGlobal) throw new InvalidOperationException("A global entity cannot be removed.");
             if (entity.IsDynamic && !Tracks(entity)) throw new InvalidOperationException("The dynamic entity is not tracked by its scene.");

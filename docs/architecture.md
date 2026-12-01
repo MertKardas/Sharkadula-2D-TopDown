@@ -167,7 +167,7 @@ Dosya adayları ve referans bulguları için [temizlik raporuna](cleanup.md), ç
 - `Assets/Scripts/World`: tuzak/çevre/görsel davranışlar; `Interactables` altında kapı ve sandık.
 - `Assets/Scripts/UI`: `MainMenu`, `InGame`, `Inventory`, `EndGame`, `Common`.
 - `Assets/Scripts/Systems`: `Audio`, `Input`, `SaveSystem`, `StateMachine`, `DependencyInjection`.
-- `Assets/SharkSave`: oyundan bağımsız kayıt sistemi (`Runtime`, `Runtime/Savers`, `Editor`).
+- `Assets/SharkSave`: oyundan bağımsız kayıt sistemi (`Runtime`, `Runtime/Savers`, `Editor`, `SHARKSAVE_NETCODE` ile derlenen NGO köprüsü `Netcode`).
 - `Player`, `Interfaces` ve kayıt modellerinin mevcut ayrımı korunur.
 
 Önceki klasör taşımaları mevcut meta GUID kimlikleriyle yapılmıştır. SharkSave yeni kayıt şeması kullanır; eski Easy Save/JSON kayıtlarıyla otomatik uyumluluk yoktur. Mevcut oyun DTO ve state tür adları korunur.

@@ -130,18 +130,30 @@ Kalıcı silme yalnız `entity.MarkRemoved()` ile bildirilir. `SetActive(false)`
 
 ## Multiplayer (host kaydı)
 
-Dünyayı yalnızca **yetkili** taraf kaydeder ve yükler: tek oyunculuda oyunun kendisi, multiplayer'da host. Varsayılan `IsAuthority` her zaman `true` döner. NGO ile:
+Dünyayı yalnızca **yetkili** taraf kaydeder ve yükler: tek oyunculuda oyunun kendisi, multiplayer'da host. Varsayılan `IsAuthority` her zaman `true` döner.
+
+- Yetkili olmayan tarafta `Collect`, `SaveAsync` ve `LoadAsync` `Result.Fail` döner; `SharkSaveScene.Spawn` ve `MarkRemoved` `InvalidOperationException` fırlatır. Entity'ler kayıttan değer almaz, `SharkSaveScene` kayıtlı dinamik nesneleri oluşturmaz, sahne başlangıcı kimlik denetimi yapmaz (ağdan gelen aynı prefab kopyaları aynı kimliği taşıyabilir).
+- Host kayıtlı değerleri nesnelere yazar; client'ların görmesi gereken durum `NetworkVariable` olmalıdır (`[Save] NetworkVariable<int> health` `.Value` üzerinden kaydedilir). Sıradan `[Save]` alanı yalnızca host'ta doğru olur.
+- Oyuncu başına kayıt (her oyuncunun envanteri ayrı) yoktur; global entity tek kimliktir.
+
+### Netcode for GameObjects köprüsü
+
+`Netcode/NetworkSaveBridge.cs` SharkSave'i NGO'ya bağlar. NGO'suz projelerde derlenmez; kullanmak için NGO paketini kurup **Project Settings > Player > Scripting Define Symbols**'a `SHARKSAVE_NETCODE` ekle (her hedef platform için).
 
 ```csharp
-SharkSaveManager.Instance.IsAuthority = () => NetworkManager.Singleton == null || !NetworkManager.Singleton.IsClient
-                                              || NetworkManager.Singleton.IsServer;
+NetworkSaveBridge.UseServerAuthority(SharkSaveManager.Instance); // çevrimdışı ve host yetkili, client değil
 ```
 
-- Yetkili olmayan tarafta `Collect`, `SaveAsync` ve `LoadAsync` `Result.Fail` döner. Entity'ler kayıttan değer almaz, `SharkSaveScene` kayıtlı dinamik nesneleri oluşturmaz, sahne başlangıcı kimlik denetimi yapmaz (ağdan gelen aynı prefab kopyaları aynı kimliği taşıyabilir).
-- Host kayıtlı değerleri nesnelere yazar; client'ların görmesi gereken durum `NetworkVariable` olmalıdır ki NGO dağıtsın. Sıradan `[Save]` alanı yalnızca host'ta doğru olur.
-- Kayıtlı dinamik nesneler host'ta `SharkSaveScene.Spawn` ile oluşur. NGO için `IObjectInstantiator` yazıp içinde `NetworkObject.Spawn()` çağır; client'larda NGO oluşturur.
-- Oyuncu başına kayıt (her oyuncunun envanteri ayrı) yoktur; global entity tek kimliktir.
-- NGO ile denenmedi. Özellikle sahnedeki `NetworkObject`'lerde `Start`'ta yazılan `NetworkVariable` değerinin spawn verisine girdiği doğrulanmalıdır.
+Kayıtlı her ağ nesnesinde `NetworkObject` + `SaveableEntity` + `NetworkSaveBridge` birlikte durur. Kimlik `SaveableEntity.UniqueId`'dir; `NetworkObjectId` oturumlar arasında değiştiği için kullanılmaz. Köprü:
+
+- Host'ta SharkSave'in oluşturduğu dinamik nesneyi (`Spawn` veya kayıttan geri gelen) `Start`'ta `NetworkObject.Spawn()` ile ağa açar. Restore daha önce çalıştığı için `NetworkVariable` değerleri spawn verisiyle gider. Client'larda nesneyi NGO oluşturur.
+- Host'ta `MarkRemoved` çağrılınca nesneyi despawn eder: dinamik nesne client'larda yok edilir, sahne nesnesi kapalı kalır.
+
+Koşullar ve sınırlar:
+
+- Host'u oyun sahnesi açılmadan başlat ve sahneyi `NetworkManager.SceneManager.LoadScene` ile aç. Sahne açıldıktan sonra başlatılan host, kayıttan silinmiş sahne nesnelerini ve önceden oluşmuş dinamik nesneleri client'lara doğru yansıtmayabilir.
+- Dinamik prefab'lar hem `SavePrefabRegistry`'de hem NGO `NetworkPrefabs` listesinde olmalı.
+- Köprü NGO 2.14.0 ile derlendi; host/client oturumunda denenmedi.
 
 ## SharkSaveManager API
 

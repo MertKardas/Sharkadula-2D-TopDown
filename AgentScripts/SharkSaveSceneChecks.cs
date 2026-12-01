@@ -102,6 +102,10 @@ public static class SharkSaveSceneChecks {
         if (!condition) throw new Exception(message);
     }
 
+    private static bool Throws(Action action) {
+        try { action(); return false; } catch (InvalidOperationException) { return true; }
+    }
+
     private static void SetField(object target, string name, object value) {
         var field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
         Check(field != null, $"Field '{name}' is missing on {target.GetType().Name}.");
@@ -277,7 +281,11 @@ public static class SharkSaveSceneChecks {
         Check(opened.Success, "Non-authority startup must succeed even with shared IDs: " + opened.ErrorMessage);
         Check(f.Find<ValueSaver>("n1").Value == 0, "Non-authority must not restore from the save.");
         Check(ReferenceEquals(f.Manager.Current, session), "Non-authority must not change the session.");
-        return "PASS: non-authority cannot save or load, restores nothing and tolerates shared network IDs.";
+        var saveScene = SharkSaveScene.For(f.Scene);
+        Check(Throws(() => saveScene.Spawn("any", Vector3.zero, Quaternion.identity)), "Non-authority spawn must throw.");
+        var n1 = f.Find<ValueSaver>("n1").GetComponent<SaveableEntity>();
+        Check(Throws(n1.MarkRemoved) && !n1.IsRemoved && n1.gameObject.activeSelf, "Non-authority removal must throw and leave the object.");
+        return "PASS: non-authority cannot save, load, spawn or remove, restores nothing and tolerates shared network IDs.";
     }
 
     public static async Task<string> DuplicateKeyFailsStartup() {
