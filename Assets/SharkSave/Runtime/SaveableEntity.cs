@@ -23,10 +23,21 @@ namespace SharkSave {
             if (IsRemoved) gameObject.SetActive(false);
         }
 
-        // Savables on this GameObject in component order; children belong to their own entity.
+        // Savables on this GameObject in component order: ISavable components and components with [Save] members.
+        // Children belong to their own entity.
         public IReadOnlyList<ISavable> GetSavables() {
             if (_savables != null) return _savables;
-            var savables = GetComponents<MonoBehaviour>().OfType<ISavable>().ToArray();
+            var found = new List<ISavable>();
+            foreach (var component in GetComponents<MonoBehaviour>()) {
+                if (component == null) continue;
+                var members = MemberSavable.For(component);
+                if (component is ISavable savable) {
+                    if (members != null)
+                        throw new InvalidOperationException($"{component.GetType().Name} implements ISavable and has [Save] members; use one of them.");
+                    found.Add(savable);
+                } else if (members != null) found.Add(members);
+            }
+            var savables = found.ToArray();
             var keys = new HashSet<string>(StringComparer.Ordinal);
             foreach (var savable in savables)
                 if (string.IsNullOrEmpty(savable.SaveKey) || !keys.Add(savable.SaveKey))

@@ -2,7 +2,7 @@ using VContainer;
 using UnityEngine;
 using SharkSave;
 
-public class Chest : InteractableBase, ISavable
+public class Chest : InteractableBase
 {
     private AudioService _audio;
 
@@ -17,20 +17,25 @@ public class Chest : InteractableBase, ISavable
     [SerializeField] private string _interactableAnimationBool = "isInteractable";
 
     private Animator _animator;
-    private bool _isOpen;
+    [Save("isOpen")] private bool _isOpen;
 
     public int Gold => _gold;
     public bool IsOpen => _isOpen;
-
-    public string SaveKey => nameof(Chest);
-
-    public System.Type StateType => typeof(ChestSaveData);
 
     public override bool CanInteract => base.CanInteract && !_isOpen;
 
     private void Awake()
     {
         _animator = GetComponent<Animator>();
+    }
+
+    // SaveableEntity restores _isOpen before Start.
+    private void Start()
+    {
+        if (_isOpen && _animator != null)
+        {
+            _animator.Play("Chest_Open", -1, 1f);
+        }
     }
 
     protected override void OnRangeChanged(bool inRange)
@@ -65,28 +70,4 @@ public class Chest : InteractableBase, ISavable
 
         return _gold;
     }
-
-    public object CaptureState()
-    {
-        return new ChestSaveData { isOpen = _isOpen };
-    }
-
-    public void RestoreState(object data)
-    {
-        if (data is ChestSaveData saveData)
-        {
-            _isOpen = saveData.isOpen;
-
-            if (_isOpen && _animator != null)
-            {
-                _animator.Play("Chest_Open", -1, 1f);
-            }
-        }
-    }
-}
-
-[System.Serializable]
-public class ChestSaveData
-{
-    public bool isOpen;
 }

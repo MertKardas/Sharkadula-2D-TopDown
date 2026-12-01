@@ -147,8 +147,9 @@ namespace SharkSave {
 
         private SaveableEntity[] GetEntities() {
             foreach (var component in _scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MonoBehaviour>(true)))
-                if (component is ISavable && component.GetComponent<SaveableEntity>() == null)
-                    throw new InvalidOperationException($"'{component.name}' has an ISavable but no SaveableEntity.");
+                if (component != null && (component is ISavable || MemberSavable.HasMembers(component.GetType()))
+                    && component.GetComponent<SaveableEntity>() == null)
+                    throw new InvalidOperationException($"'{component.name}' has saved state but no SaveableEntity.");
             var entities = SceneEntities().ToArray();
             var ids = new HashSet<string>(StringComparer.Ordinal) { saveId };
             foreach (var entity in entities) {
@@ -162,6 +163,8 @@ namespace SharkSave {
         private Result ValidateStartup() {
             try {
                 if (_initializationError != null) return Result.Fail(_initializationError);
+                // Non-authority peers restore nothing; networked copies of one prefab may share an ID there.
+                if (!SharkSaveManager.Instance.IsAuthority()) return Result.Ok();
                 foreach (var entity in GetEntities()) {
                     if (entity.StartupError != null) return Result.Fail($"'{entity.name}' could not restore: {entity.StartupError}");
                     if (entity.gameObject.activeInHierarchy && !entity.HasStarted && !entity.IsRemoved)

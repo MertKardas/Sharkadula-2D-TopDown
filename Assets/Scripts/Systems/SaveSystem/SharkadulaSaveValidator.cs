@@ -15,11 +15,7 @@ public sealed class SharkadulaSaveValidator : ISaveValidator {
                     if (id == PlayerController.SaveId) return Result.Fail("The player cannot have a removal marker.");
                     continue;
                 }
-                foreach (var key in record.Components.Keys)
-                    if (key is not (nameof(PlayerController) or nameof(DropObject) or nameof(Chest) or nameof(Door) or nameof(Trap)
-                        or nameof(EnemyController) or EntityRecord.SceneMembershipKey))
-                        return Result.Fail($"The save contains an unknown component '{key}'.");
-
+                // Unknown component keys are allowed: SharkSave drops them with a warning on the next save.
                 if (id == PlayerController.SaveId != record.Components.ContainsKey(nameof(PlayerController)))
                     return Result.Fail("Only the player record may hold player data.");
                 if (Get<PlayerSaveData>(record, nameof(PlayerController)) is { } player) {

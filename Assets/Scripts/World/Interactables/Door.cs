@@ -1,9 +1,8 @@
 using VContainer;
-using System;
 using UnityEngine;
 using SharkSave;
 
-public class Door : InteractableBase, ISavable
+public class Door : InteractableBase
 {
     private AudioService _audio;
     private GameService _game;
@@ -23,11 +22,9 @@ public class Door : InteractableBase, ISavable
     [SerializeField] private ItemData _keyItem;
     private string _keyItemId => _keyItem != null ? _keyItem.ID : string.Empty;
 
-    private bool _isLocked = true;
+    [Save("isLocked")] private bool _isLocked = true;
 
     public override bool CanInteract => base.CanInteract;
-    public string SaveKey => nameof(Door);
-    public System.Type StateType => typeof(DoorSaveData);
 
     public override void Interact(PlayerController player)
     {
@@ -59,26 +56,4 @@ public class Door : InteractableBase, ISavable
     }
     public void Unlock() => _isLocked = false;
     public void Lock() => _isLocked = true;
-
-    public object CaptureState()
-    {
-        return new DoorSaveData
-        {
-            IsLocked = _isLocked
-        };
-    }
-
-    public void RestoreState(object data)
-    {
-        if (data is DoorSaveData saveData && saveData != null)
-        {
-            _isLocked = saveData.IsLocked;
-        }
-    }
-}
-
-[Serializable]
-public class DoorSaveData
-{
-    public bool IsLocked;
 }

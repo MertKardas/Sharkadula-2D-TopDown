@@ -80,7 +80,7 @@ ProjectSettings/           Unity proje ayarları
 
 Ayrıntılar ve ele alınma sırası: [Mimari ve mevcut durum](docs/architecture.md).
 
-Kayıt sistemi oyundan bağımsız [SharkSave](Assets/SharkSave/README.md) klasöründedir; Sharkadula bağlantısı [SaveSystem notlarında](Assets/Scripts/Systems/SaveSystem/README.md). `SharkSaveManager` oturumu ve dosyayı, her sahnedeki `SharkSaveScene` sahneyi ve dinamik nesneleri yönetir. Nesne kimliği `SaveableEntity` içindedir; bir nesne birden fazla `ISavable` bileşeni taşıyabilir.
+Kayıt sistemi oyundan bağımsız [SharkSave](Assets/SharkSave/README.md) klasöründedir; Sharkadula bağlantısı [SaveSystem notlarında](Assets/Scripts/Systems/SaveSystem/README.md). `SharkSaveManager` oturumu ve dosyayı, her sahnedeki `SharkSaveScene` sahneyi ve dinamik nesneleri yönetir. Nesne kimliği `SaveableEntity` içindedir; bir nesne birden fazla `ISavable` ya da `[Save]` alanlı bileşen taşıyabilir.
 
 Yeni kayıtlar format sürümü 3 ile `Application.persistentDataPath/SaveData/quickSave.json` dosyasına yazılır. Eski `Saves`, `SavesV2` ve `SavesV3` dosyaları korunur; yeni sistem bunları okumaz veya dönüştürmez. Bu konum proje klasörü değildir. Kalıcı silme `MarkRemoved` ile bildirilir.
 

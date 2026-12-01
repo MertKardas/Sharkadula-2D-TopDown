@@ -45,6 +45,35 @@ public static class SharkSaveSceneChecks {
         public void RestoreState(object state) => Seen = SharkSaveManager.Instance.RestoreReason;
     }
 
+    // Stands in for NGO's NetworkVariable<T>: [Save] stores Value, not the wrapper.
+    public class Box<T> { public T Value { get; set; } }
+
+    public class AttrBase : MonoBehaviour {
+        [Save("baseKey")] private int _hidden;
+        public int Hidden { get => _hidden; set => _hidden = value; }
+    }
+
+    public class AttrSaver : AttrBase {
+        [Save] public int Hp;
+        [Save("renamed")] private string _label = "";
+        [Save] public Vector3 Pos { get; set; }
+        [Save] public Box<int> Boxed = new();
+        public int HpAtStart = -1;
+        public string Label { get => _label; set => _label = value; }
+        private void Start() => HpAtStart = Hp;
+    }
+
+    public class BothSaver : MonoBehaviour, ISavable {
+        [Save] public int X;
+        public string SaveKey => "Both";
+        public Type StateType => typeof(int);
+        public object CaptureState() => X;
+        public void RestoreState(object state) { }
+    }
+
+    public class ObjectRefSaver : MonoBehaviour { [Save] public GameObject Target; }
+    public class LooseSaver : MonoBehaviour { [Save] public int X; }
+
     private sealed class ActivatingInstantiator : IObjectInstantiator {
         public GameObject Instantiate(GameObject prefab, Vector3 position, Quaternion rotation, Scene scene) {
             var clone = Object.Instantiate(prefab, position, rotation);
@@ -90,6 +119,7 @@ public static class SharkSaveSceneChecks {
         private readonly ISaveStorage _storage;
         private readonly ISaveValidator _validator;
         private readonly Func<string, bool> _sceneExists;
+        private readonly Func<bool> _isAuthority;
         private readonly Scene _original = SceneManager.GetActiveScene();
         private readonly GameObject _templates = new("SharkSaveCheckTemplates");
         private int _sceneCount;
@@ -99,6 +129,7 @@ public static class SharkSaveSceneChecks {
             _storage = Manager.Storage;
             _validator = Manager.Validator;
             _sceneExists = Manager.SceneExists;
+            _isAuthority = Manager.IsAuthority;
             Manager.Storage = new FileSaveStorage(Directory);
             Manager.Validator = null;
             Manager.SceneExists = _ => true;
@@ -159,6 +190,7 @@ public static class SharkSaveSceneChecks {
 
         public async ValueTask DisposeAsync() {
             Manager.SceneRestored -= OnRestored;
+            Manager.IsAuthority = _isAuthority;
             await Close();
             Manager.NewGame();
             Manager.Storage = _storage;
@@ -187,6 +219,65 @@ public static class SharkSaveSceneChecks {
         var json = File.ReadAllText(Path.Combine(f.Directory, "quickSave.json"));
         Check(!json.Contains("$type") && json.Contains("\"ValueSaver\"") && json.Contains("\"TextSaver\""), "File must hold both component keys.");
         return "PASS: two ISavables on one entity save, load and restore.";
+    }
+
+    public static async Task<string> AttributeRoundTrip() {
+        await using var f = new Fixture();
+        Check((await f.Open(() => f.Entity("a1", typeof(AttrSaver)))).Success, "Startup failed: " + f.Restored.ErrorMessage);
+        var saver = f.Find<AttrSaver>("a1");
+        saver.Hp = 5; saver.Label = "x"; saver.Pos = new Vector3(1, 2, 3); saver.Boxed.Value = 4; saver.Hidden = 6;
+        var saved = await f.Manager.SaveAsync();
+        Check(saved.Success, "Save failed: " + saved.ErrorMessage);
+        var state = (JObject)f.Manager.Current.Objects["a1"].Components["AttrSaver"];
+        Check(state["renamed"]?.Value<string>() == "x" && state["baseKey"]?.Value<int>() == 6 && state["Boxed"]?.Type == JTokenType.Integer
+            && state["Hp"]?.Value<int>() == 5, "Keys must follow [Save] names; the wrapper must store its Value: " + state);
+        await f.Close();
+        Check((await f.Manager.LoadAsync()).Success, "Load failed.");
+        Check((await f.Open(() => f.Entity("a1", typeof(AttrSaver)))).Success, "Reopen failed: " + f.Restored.ErrorMessage);
+        saver = f.Find<AttrSaver>("a1");
+        Check(saver.Hp == 5 && saver.Label == "x" && saver.Pos == new Vector3(1, 2, 3) && saver.Boxed.Value == 4 && saver.Hidden == 6,
+            "Every [Save] member must restore.");
+        Check(saver.HpAtStart == 5, "Members must be restored before the component's Start.");
+        return "PASS: [Save] fields, properties, renamed keys, base-class privates and Value wrappers round-trip before Start.";
+    }
+
+    public static async Task<string> AttributeRules() {
+        await using var f = new Fixture();
+        var both = await f.Open(() => f.Entity("both", typeof(BothSaver)));
+        Check(!both.Success && both.ErrorMessage.Contains("BothSaver"), "ISavable plus [Save] must fail: " + both.ErrorMessage);
+        var reference = await f.Open(() => f.Entity("ref", typeof(ObjectRefSaver)));
+        Check(!reference.Success && reference.ErrorMessage.Contains("Unity object"), "Unity object [Save] must fail: " + reference.ErrorMessage);
+        var loose = await f.Open(() => {
+            var go = new GameObject("loose");
+            go.SetActive(false);
+            SceneManager.MoveGameObjectToScene(go, f.Scene);
+            go.AddComponent<LooseSaver>();
+        });
+        Check(!loose.Success && loose.ErrorMessage.Contains("no SaveableEntity"), "[Save] without an entity must fail: " + loose.ErrorMessage);
+        return "PASS: mixed ISavable/[Save], Unity object members and missing entities fail startup with a clear message.";
+    }
+
+    public static async Task<string> NonAuthority() {
+        await using var f = new Fixture();
+        Check((await f.Open(() => f.Entity("n1", typeof(ValueSaver)))).Success, "Startup failed.");
+        f.Find<ValueSaver>("n1").Value = 4;
+        Check((await f.Manager.SaveAsync()).Success, "Authority save failed.");
+        await f.Close();
+        Check((await f.Manager.LoadAsync()).Success, "Authority load failed.");
+        var session = f.Manager.Current;
+        f.Manager.IsAuthority = () => false;
+        var save = await f.Manager.SaveAsync();
+        Check(!save.Success && save.ErrorMessage.Contains("authority"), "Non-authority save must fail: " + save.ErrorMessage);
+        Check(!(await f.Manager.LoadAsync()).Success, "Non-authority load must fail.");
+        var opened = await f.Open(() => {
+            f.Entity("n1", typeof(ValueSaver));
+            f.Entity("copy", typeof(ValueSaver));
+            f.Entity("copy", typeof(ValueSaver));
+        });
+        Check(opened.Success, "Non-authority startup must succeed even with shared IDs: " + opened.ErrorMessage);
+        Check(f.Find<ValueSaver>("n1").Value == 0, "Non-authority must not restore from the save.");
+        Check(ReferenceEquals(f.Manager.Current, session), "Non-authority must not change the session.");
+        return "PASS: non-authority cannot save or load, restores nothing and tolerates shared network IDs.";
     }
 
     public static async Task<string> DuplicateKeyFailsStartup() {

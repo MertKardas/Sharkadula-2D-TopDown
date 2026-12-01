@@ -32,7 +32,31 @@ Sahne yeniden açılınca her `SaveableEntity` kendi kaydını `Start`'ta geri y
 
 ## Kendi bileşenin
 
-Kolay yol, `SaveableBehaviour<TState>`'ten türetmektir:
+En kolay yol alanları `[Save]` ile işaretlemektir. Bileşenin bir arayüz uygulaması gerekmez; aynı GameObject'teki `SaveableEntity` onu bulur:
+
+```csharp
+using SharkSave;
+
+public sealed class Chest : MonoBehaviour {
+    [Save] private int gold = 100;
+    [Save("isOpen")] private bool _opened;      // anahtar verilirse alan adı değişse de eski kayıt okunur
+    [Save] public Vector3 LastSeen { get; set; } // get + set olan özellikler de olur
+
+    private void Start() {
+        // Kayıtlı değerler Awake'ten sonra, Start'tan önce yazılır. Görsel tepki burada verilir.
+        if (_opened) GetComponent<Animator>().Play("Open", -1, 1f);
+    }
+}
+```
+
+- Bileşenin anahtarı sınıf adıdır; her alanın anahtarı alan adı ya da `[Save("ad")]` ile verilen addır.
+- Taban sınıflardaki `private` `[Save]` alanlar da toplanır.
+- Kayıtta olmayan alan mevcut değerini korur, yani Inspector'daki ya da başlangıçtaki değeri.
+- `UnityEngine.Object` referansları (`GameObject`, `Sprite`…) kaydedilemez; kimlik ya da ad sakla.
+- Aynı bileşen hem `ISavable` uygulayıp hem `[Save]` kullanamaz. Aynı GameObject'te aynı tipten iki `[Save]` bileşeni de olamaz (ikisinin anahtarı aynı olur); o durumda `SaveableBehaviour` kullan.
+- `NetworkVariable<T>` gibi sarmalayıcılarda sarmalayıcının kendisi değil `.Value` değeri kaydedilir. Bu kural `Value` adında okunur/yazılır, `T` tipinde özelliği olan tek parametreli generic sınıflar için geçerlidir; alan `null` olmamalıdır.
+
+Kayıt/yükleme mantığı gerekiyorsa `SaveableBehaviour<TState>`'ten türet:
 
 ```csharp
 using SharkSave;
@@ -104,6 +128,21 @@ Kalıcı silme yalnız `entity.MarkRemoved()` ile bildirilir. `SetActive(false)`
 
 `SaveableEntity.isGlobal` işaretli nesne (ör. oyuncu) aynı kimlikle birden fazla sahnede bulunabilir ve kaydı sahneler arasında paylaşılır. Global nesne silinemez ve dinamik olamaz. Bir kimlik hem global hem global olmayan olarak kullanılamaz.
 
+## Multiplayer (host kaydı)
+
+Dünyayı yalnızca **yetkili** taraf kaydeder ve yükler: tek oyunculuda oyunun kendisi, multiplayer'da host. Varsayılan `IsAuthority` her zaman `true` döner. NGO ile:
+
+```csharp
+SharkSaveManager.Instance.IsAuthority = () => NetworkManager.Singleton == null || !NetworkManager.Singleton.IsClient
+                                              || NetworkManager.Singleton.IsServer;
+```
+
+- Yetkili olmayan tarafta `Collect`, `SaveAsync` ve `LoadAsync` `Result.Fail` döner. Entity'ler kayıttan değer almaz, `SharkSaveScene` kayıtlı dinamik nesneleri oluşturmaz, sahne başlangıcı kimlik denetimi yapmaz (ağdan gelen aynı prefab kopyaları aynı kimliği taşıyabilir).
+- Host kayıtlı değerleri nesnelere yazar; client'ların görmesi gereken durum `NetworkVariable` olmalıdır ki NGO dağıtsın. Sıradan `[Save]` alanı yalnızca host'ta doğru olur.
+- Kayıtlı dinamik nesneler host'ta `SharkSaveScene.Spawn` ile oluşur. NGO için `IObjectInstantiator` yazıp içinde `NetworkObject.Spawn()` çağır; client'larda NGO oluşturur.
+- Oyuncu başına kayıt (her oyuncunun envanteri ayrı) yoktur; global entity tek kimliktir.
+- NGO ile denenmedi. Özellikle sahnedeki `NetworkObject`'lerde `Start`'ta yazılan `NetworkVariable` değerinin spawn verisine girdiği doğrulanmalıdır.
+
 ## SharkSaveManager API
 
 | Üye | Davranış |
@@ -117,6 +156,7 @@ Kalıcı silme yalnız `entity.MarkRemoved()` ile bildirilir. `SetActive(false)`
 | `DeleteAsync(slot)` / `ListAsync()` | Slot silme; okunabilir slotların metadata listesi (yeniden eskiye) |
 | `RestoreReason` | `None`, `LoadedGame`, `SceneTransition`; restore sırasında okunur, sahne başlayınca `None` olur |
 | `Storage` / `Validator` / `SceneExists` | Değiştirilebilir depolama, ek doğrulayıcı ve sahne varlık kontrolü |
+| `IsAuthority` | Kaydetme/yükleme/geri yükleme yetkisi; varsayılan `() => true` (bkz. Multiplayer) |
 | `IsBusy`, `HasSession`, `ResumeScene`, `Current` | Durum bilgisi |
 
 Kaydetme, yükleme veya bu yöneticinin başlattığı sahne geçişi sürerken; ya da aktif sahne başlangıcını tamamlamamışken `Collect`, `SaveAsync`, `LoadAsync` ve `NewGame` `Result.Fail` döner ve oturumu değiştirmez.

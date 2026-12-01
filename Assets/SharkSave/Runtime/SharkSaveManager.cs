@@ -37,6 +37,8 @@ namespace SharkSave {
         }
 
         public ISaveValidator Validator { get; set; }
+        // Only the authority saves, loads and restores. Single player: always. NGO: e.g. () => NetworkManager.Singleton.IsServer.
+        public Func<bool> IsAuthority { get; set; } = () => true;
         // Scene check for the saved resume scene; replace for scenes outside the build list.
         public Func<string, bool> SceneExists { get; set; } = Application.CanStreamedLevelBeLoaded;
         public RestoreReason RestoreReason { get; private set; }
@@ -63,7 +65,7 @@ namespace SharkSave {
             if (_instance == this) _instance = null;
         }
 
-        internal EntityRecord GetRecord(string id) => _session.Get(id);
+        internal EntityRecord GetRecord(string id) => IsAuthority() ? _session.Get(id) : null;
 
         internal void NotifySceneRestored(Scene scene, Result result) {
             _sceneChangePending = false;
@@ -79,6 +81,7 @@ namespace SharkSave {
 
         // Null when allowed; otherwise why the session cannot change now.
         private string BusyReason() {
+            if (!IsAuthority()) return "Only the save authority (single player or host) can save or load.";
             if (IsBusy) return "A save, load or scene change is already running.";
             var scene = SharkSaveScene.For(SceneManager.GetActiveScene());
             return scene != null && !scene.IsReady ? "The scene has not completed save initialization." : null;
