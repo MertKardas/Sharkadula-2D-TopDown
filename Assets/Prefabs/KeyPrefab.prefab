@@ -38,7 +38,7 @@ Transform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &2456508359747976599
 SpriteRenderer:
-  serializedVersion: 2
+  serializedVersion: 3
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -95,6 +95,7 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+  m_BlendShapeWeights: []
 --- !u!95 &4668989248978567193
 Animator:
   serializedVersion: 7
@@ -190,4 +191,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b162209b0ca3654438bd14421ca01703, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SaveableEntity
-  uniqueId: df2340bc-3c55-48b5-ab7a-6f204ed2175f
+  uniqueId: 
+  isGlobal: 0

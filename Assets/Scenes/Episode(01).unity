@@ -1797,6 +1797,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 215496557}
     m_Modifications:
+    - target: {fileID: 4247372855229211028, guid: 1ac061267c23a2747966de1bdb067369, type: 3}
+      propertyPath: uniqueId
+      value: df2340bc-3c55-48b5-ab7a-6f204ed2175f
+      objectReference: {fileID: 0}
     - target: {fileID: 6121482117530052170, guid: 1ac061267c23a2747966de1bdb067369, type: 3}
       propertyPath: m_LocalPosition.x
       value: 1.52
@@ -13029,6 +13033,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 789166829}
     m_Modifications:
+    - target: {fileID: -6189625926608853273, guid: 60e0762fb767bbf408117668d0c82859, type: 3}
+      propertyPath: uniqueId
+      value: 2bd4d256-ef3a-4f3e-b557-2c9576f7c6ff
+      objectReference: {fileID: 0}
     - target: {fileID: 1833366534358454859, guid: 60e0762fb767bbf408117668d0c82859, type: 3}
       propertyPath: m_Name
       value: Trap_01
@@ -13095,6 +13103,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Door_Exit
       objectReference: {fileID: 0}
+    - target: {fileID: 1345697184666723516, guid: 882fec66d3fe435468b4898d3849ad9e, type: 3}
+      propertyPath: uniqueId
+      value: 460f036c-8ba7-43a6-9175-0a37dca1a0df
+      objectReference: {fileID: 0}
     - target: {fileID: 1934677694362182446, guid: 882fec66d3fe435468b4898d3849ad9e, type: 3}
       propertyPath: m_LocalPosition.x
       value: 16.5
@@ -13157,6 +13169,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1908704671}
     m_Modifications:
+    - target: {fileID: 3565617950058999534, guid: 4e39afd3ef613c348aa2ae2e1a6688c0, type: 3}
+      propertyPath: uniqueId
+      value: 898909a0-be0d-4e9b-99d4-f0088e573a48
+      objectReference: {fileID: 0}
     - target: {fileID: 5600784249846771171, guid: 4e39afd3ef613c348aa2ae2e1a6688c0, type: 3}
       propertyPath: m_Color.b
       value: 0.73800004

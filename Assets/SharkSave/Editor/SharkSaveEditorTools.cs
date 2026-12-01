@@ -84,6 +84,35 @@ namespace SharkSave {
         }
     }
 
+    // Gives a fresh ID to saveables that are dropped, duplicated or pasted into a scene with a missing or taken ID.
+    [InitializeOnLoad]
+    internal static class SaveIdAutoAssign {
+        static SaveIdAutoAssign() => ObjectChangeEvents.changesPublished += OnChanges;
+
+        private static void OnChanges(ref ObjectChangeEventStream stream) {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            for (int i = 0; i < stream.length; i++) {
+                if (stream.GetEventType(i) != ObjectChangeKind.CreateGameObjectHierarchy) continue;
+                stream.GetCreateGameObjectHierarchyEvent(i, out var data);
+                if (EditorUtility.EntityIdToObject(data.entityId) is not GameObject root || !root.scene.isLoaded
+                    || EditorSceneManager.IsPreviewSceneObject(root)) continue;
+                foreach (var entity in root.GetComponentsInChildren<SaveableEntity>(true))
+                    if (!entity.IsGlobal && (string.IsNullOrWhiteSpace(entity.UniqueId) || IsTaken(entity))) Assign(entity);
+            }
+        }
+
+        private static bool IsTaken(SaveableEntity entity) =>
+            UnityEngine.Object.FindObjectsByType<SaveableEntity>(FindObjectsInactive.Include)
+                .Any(other => other != entity && other.gameObject.scene.isLoaded && other.UniqueId == entity.UniqueId);
+
+        private static void Assign(SaveableEntity entity) {
+            Undo.RecordObject(entity, "Assign unique save ID");
+            entity.GenerateNewId();
+            PrefabUtility.RecordPrefabInstancePropertyModifications(entity);
+            EditorSceneManager.MarkSceneDirty(entity.gameObject.scene);
+        }
+    }
+
     public sealed class SaveIdBuildCheck : IPreprocessBuildWithReport {
         public int callbackOrder => 0;
 

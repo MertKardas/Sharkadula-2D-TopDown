@@ -201,7 +201,7 @@ Varsayılan konum `Application.persistentDataPath/SaveData/<slot>.json`; slot `q
 
 Her kayıt ve yüklemede yapısal kurallar çalışır: kayıtlı sahne yüklenebilir olmalı; boş kimlik olmaz; silinmiş kayıtta bileşen, prefab veya global işareti olmaz; global kayıt dinamik olmaz; her dinamik nesne tam olarak bir sahneye aittir ve kaydı vardır. Oyuna özgü kurallar için `ISaveValidator` uygula ve `SharkSaveManager.Validator`'a ata.
 
-Editor'de `Tools > SharkSave > Validate Build Scene IDs` build sahnelerindeki kimlikleri denetler; aynı kontrol build öncesinde de çalışır. Kopyalanan nesnelerin kimliklerini `Tools > SharkSave > Fix Duplicate Scene IDs` düzeltir.
+Editor'de `Tools > SharkSave > Validate Build Scene IDs` build sahnelerindeki kimlikleri denetler; aynı kontrol build öncesinde de çalışır. Prefab asset'leri kimlik taşımaz; sahneye sürüklenen, çoğaltılan (Ctrl+D) veya yapıştırılan nesne, kimliği boşsa ya da açık sahnelerde kullanılıyorsa editörde kendiliğinden yeni kimlik alır (global entity hariç). Başka sahneden kopyalama gibi açık olmayan sahnelerle çakışmaları build kontrolü yakalar; `Tools > SharkSave > Fix Duplicate Scene IDs` açık sahnelerdeki kalan çakışmaları düzeltir.
 
 ## VContainer ile kullanım
 

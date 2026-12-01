@@ -101,7 +101,16 @@ namespace SharkSave {
         public void GenerateNewId() => SetUniqueId(Guid.NewGuid().ToString());
 
         private void OnValidate() {
-            if (string.IsNullOrEmpty(uniqueId)) uniqueId = Guid.NewGuid().ToString();
+#if UNITY_EDITOR
+            // Prefabs carry no ID; each scene instance gets its own (see SharkSaveEditorTools).
+            if (UnityEditor.PrefabUtility.IsPartOfPrefabAsset(this)
+                || UnityEditor.SceneManagement.EditorSceneManager.IsPreviewSceneObject(this)) return;
+#endif
+            if (!string.IsNullOrEmpty(uniqueId)) return;
+            uniqueId = Guid.NewGuid().ToString();
+#if UNITY_EDITOR
+            UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(this);
+#endif
         }
     }
 }
