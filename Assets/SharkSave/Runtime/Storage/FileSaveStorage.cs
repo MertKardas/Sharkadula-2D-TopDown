@@ -70,7 +70,7 @@ namespace SharkSave {
 
         public UniTask<Result<IReadOnlyList<string>>> ListSlotsAsync() {
             try {
-                if (!SaveDirectoryAccess.Exists(Directory))
+                if (!System.IO.Directory.Exists(Directory))
                     return UniTask.FromResult(Result<IReadOnlyList<string>>.Ok(Array.Empty<string>()));
                 IReadOnlyList<string> slots = System.IO.Directory.GetFiles(Directory, "*" + Extension)
                     .Where(path => string.Equals(Path.GetExtension(path), Extension, StringComparison.OrdinalIgnoreCase))

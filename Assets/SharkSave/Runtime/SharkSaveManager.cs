@@ -18,7 +18,8 @@ namespace SharkSave {
         [SerializeField] private bool prettyPrint = true;
         [SerializeField] private bool dontDestroyOnLoad = true;
 
-        private readonly SaveSession _session = new();
+        // In-memory save: replaced only by a validated (and, for SaveAsync, written) candidate.
+        private SaveData _current;
         private ISaveStorage _storage;
         private bool _operationRunning;
         private bool _sceneChangePending;
@@ -42,9 +43,9 @@ namespace SharkSave {
         // Scene check for the saved resume scene; replace for scenes outside the build list.
         public Func<string, bool> SceneExists { get; set; } = Application.CanStreamedLevelBeLoaded;
         public RestoreReason RestoreReason { get; private set; }
-        public SaveData Current => _session.Current;
-        public string ResumeScene => _session.Current?.ResumeScene;
-        public bool HasSession => _session.Current != null;
+        public SaveData Current => _current;
+        public string ResumeScene => _current?.ResumeScene;
+        public bool HasSession => _current != null;
         public bool IsBusy => _operationRunning || _sceneChangePending;
 
         public event Action<Result> Saved;
@@ -65,7 +66,8 @@ namespace SharkSave {
             if (_instance == this) _instance = null;
         }
 
-        internal EntityRecord GetRecord(string id) => IsAuthority() ? _session.Get(id) : null;
+        internal EntityRecord GetRecord(string id) =>
+            IsAuthority() && id != null && _current != null && _current.Objects.TryGetValue(id, out var record) ? record : null;
 
         internal void NotifySceneRestored(Scene scene, Result result) {
             _sceneChangePending = false;
@@ -87,22 +89,29 @@ namespace SharkSave {
             return scene != null && !scene.IsReady ? "The scene has not completed save initialization." : null;
         }
 
-        private SharkSaveScene ReadyScene() {
-            var scene = SharkSaveScene.For(SceneManager.GetActiveScene());
+        // The session plus the active scene's capture, as a new copy; the session itself is not touched.
+        private SaveData Candidate(out SharkSaveScene scene, out List<string> removals) {
+            scene = SharkSaveScene.For(SceneManager.GetActiveScene());
             if (scene == null) throw new InvalidOperationException("The active scene has no SharkSaveScene.");
             if (!scene.IsReady) throw new InvalidOperationException("The scene has not completed save initialization.");
-            return scene;
+            removals = scene.RemovalKeys();
+            var updates = scene.Capture(out var removedIds);
+            var candidate = _current?.ShallowCopy() ?? new SaveData();
+            candidate.ResumeScene = scene.SceneName;
+            foreach (var id in removedIds) candidate.Objects.Remove(id);
+            foreach (var (id, record) in updates) candidate.Objects[id] = record;
+            return candidate;
         }
 
         public Result Collect() {
             var busy = BusyReason();
             if (busy != null) return Result.Fail(busy);
             try {
-                var scene = ReadyScene();
-                var removals = scene.RemovalKeys();
-                var updates = scene.Capture(out var removedIds);
-                var result = _session.Commit(scene.SceneName, updates, removedIds, Validate, null);
-                if (result.Success) scene.CompleteCollect(removals);
+                var candidate = Candidate(out var scene, out var removals);
+                var result = Validate(candidate);
+                if (!result.Success) return result;
+                _current = candidate;
+                scene.CompleteCollect(removals);
                 return result;
             } catch (Exception error) {
                 return Result.Fail("Could not collect the scene: " + error.Message);
@@ -120,9 +129,7 @@ namespace SharkSave {
             if (busy != null) return Result.Fail(busy);
             _operationRunning = true;
             try {
-                var scene = ReadyScene();
-                var removals = scene.RemovalKeys();
-                var candidate = _session.Candidate(scene.SceneName, scene.Capture(out var removedIds), removedIds);
+                var candidate = Candidate(out var scene, out var removals);
                 var result = Validate(candidate);
                 if (!result.Success) return result;
                 var file = new SaveFile {
@@ -132,7 +139,7 @@ namespace SharkSave {
                 };
                 result = await Storage.WriteAsync(slot, SaveSerializer.Serialize(file, prettyPrint));
                 if (!result.Success) return result;
-                _session.Replace(candidate);
+                _current = candidate;
                 scene.CompleteCollect(removals);
                 return Result.Ok();
             } catch (Exception error) {
@@ -157,7 +164,7 @@ namespace SharkSave {
                 if (!file.Success) return file;
                 var result = Validate(file.Value.Data);
                 if (!result.Success) return result;
-                _session.Replace(file.Value.Data);
+                _current = file.Value.Data;
                 RestoreReason = RestoreReason.LoadedGame;
                 return Result.Ok();
             } catch (Exception error) {
@@ -211,7 +218,7 @@ namespace SharkSave {
 
         public Result NewGame() {
             if (IsBusy) return Result.Fail("A save, load or scene change is already running.");
-            _session.Clear();
+            _current = null;
             RestoreReason = RestoreReason.None;
             return Result.Ok();
         }

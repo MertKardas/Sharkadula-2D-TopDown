@@ -443,7 +443,12 @@ public static class SharkSaveSceneChecks {
         Check(reported != null && !reported.Success, "Saved event must report the failure.");
         Check(ReferenceEquals(f.Manager.Current, before) && File.ReadAllText(path) == fileBefore, "Session and file must not change.");
         Check(!(await f.Manager.LoadAsync()).Success && ReferenceEquals(f.Manager.Current, before), "Load must also run the validator.");
-        return "PASS: failed validation leaves session and file unchanged.";
+        Check(!f.Manager.Collect().Success && ReferenceEquals(f.Manager.Current, before), "Collect must not change the session on failure.");
+        f.Manager.Validator = null;
+        // An invalid slot name makes the write fail after validation passed.
+        Check(!(await f.Manager.SaveAsync("bad/slot")).Success && ReferenceEquals(f.Manager.Current, before), "Write failure must not change the session.");
+        Check(f.Manager.Collect().Success && !ReferenceEquals(f.Manager.Current, before), "Collect must replace the session on success.");
+        return "PASS: failed validation or write leaves session and file unchanged.";
     }
 
     public static async Task<string> ListSkipsCorruptSlots() {

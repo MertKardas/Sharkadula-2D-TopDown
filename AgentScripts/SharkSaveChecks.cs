@@ -242,44 +242,6 @@ public static class SharkSaveChecks {
         return $"PASS: valid world accepted, {broken.Length} corruptions rejected.";
     }
 
-    public static string FailedCommitKeepsSession() {
-        static Result Ok(SaveData _) => Result.Ok();
-        var session = new SaveSession();
-        Check(session.Current == null && session.Get("x") == null, "New session must be empty.");
-        var initial = ValidWorld();
-        session.Replace(initial);
-        var before = SaveSerializer.ToToken(initial).ToString();
-
-        var updates = new Dictionary<string, EntityRecord> { ["new"] = new EntityRecord() };
-        var failed = session.Commit("Level", updates, new[] { "drop-1" }, _ => Result.Fail("nope"), Ok);
-        Check(!failed.Success && failed.ErrorMessage == "nope", "Validation failure must be returned.");
-        Check(ReferenceEquals(session.Current, initial) && SaveSerializer.ToToken(session.Current).ToString() == before,
-            "Validation failure must not change the session.");
-
-        var persisted = false;
-        failed = session.Commit("Level", updates, new[] { "drop-1" }, Ok, _ => Result.Fail("disk"));
-        Check(!failed.Success && failed.ErrorMessage == "disk", "Persist failure must be returned.");
-        Check(ReferenceEquals(session.Current, initial) && SaveSerializer.ToToken(session.Current).ToString() == before,
-            "Persist failure must not change the session.");
-
-        var thrown = session.Commit("Level", updates, Array.Empty<string>(), _ => throw new InvalidOperationException("boom"), Ok);
-        Check(!thrown.Success && ReferenceEquals(session.Current, initial), "A throwing validator must fail without changes.");
-
-        var ok = session.Commit("Other", updates, new[] { "chest" }, Ok, _ => { persisted = true; return Result.Ok(); });
-        Check(ok.Success && persisted, "Successful commit must persist.");
-        Check(!ReferenceEquals(session.Current, initial) && session.Current.ResumeScene == "Other"
-            && session.Get("new") != null && session.Get("chest") == null && session.Get("player") != null,
-            "Successful commit must apply updates, removals and the scene.");
-        Check(initial.Objects.ContainsKey("chest") && !initial.Objects.ContainsKey("new"), "The previous data must not be mutated.");
-
-        var fresh = new SaveSession();
-        Check(fresh.Commit("Level", updates, Array.Empty<string>(), Ok, null).Success && fresh.Get("new") != null,
-            "Commit without a session and persist must start one.");
-        fresh.Clear();
-        Check(fresh.Current == null, "Clear must end the session.");
-        return "PASS: failed validate/persist keep the session; success applies updates and removals.";
-    }
-
     public static string BuildSceneIds() {
         Check(!Application.isPlaying, "Run outside Play Mode.");
         var result = SharkSaveEditorTools.ValidateBuildScenes();

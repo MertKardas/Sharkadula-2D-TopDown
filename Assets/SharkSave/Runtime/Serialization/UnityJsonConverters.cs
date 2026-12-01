@@ -20,8 +20,8 @@ namespace SharkSave {
                 case Vector4 v: Write(writer, ("x", v.x), ("y", v.y), ("z", v.z), ("w", v.w)); break;
                 case Quaternion q: Write(writer, ("x", q.x), ("y", q.y), ("z", q.z), ("w", q.w)); break;
                 case Color c: Write(writer, ("r", c.r), ("g", c.g), ("b", c.b), ("a", c.a)); break;
-                case Vector2Int v: WriteInts(writer, ("x", v.x), ("y", v.y)); break;
-                case Vector3Int v: WriteInts(writer, ("x", v.x), ("y", v.y), ("z", v.z)); break;
+                case Vector2Int v: Write(writer, ("x", v.x), ("y", v.y)); break;
+                case Vector3Int v: Write(writer, ("x", v.x), ("y", v.y), ("z", v.z)); break;
             }
             writer.WriteEndObject();
         }
@@ -44,14 +44,7 @@ namespace SharkSave {
             return new Vector3Int(I("x"), I("y"), I("z"));
         }
 
-        private static void Write(JsonWriter writer, params (string name, float value)[] fields) {
-            foreach (var (name, value) in fields) {
-                writer.WritePropertyName(name);
-                writer.WriteValue(value);
-            }
-        }
-
-        private static void WriteInts(JsonWriter writer, params (string name, int value)[] fields) {
+        private static void Write(JsonWriter writer, params (string name, object value)[] fields) {
             foreach (var (name, value) in fields) {
                 writer.WritePropertyName(name);
                 writer.WriteValue(value);
