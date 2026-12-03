@@ -42,6 +42,8 @@ public class EnemyController : MonoBehaviour, ISavable
     {
         _graph.BlackboardReference.SetVariableValue("FollowRange", _enemyData.FollowRange);
         _graph.BlackboardReference.SetVariableValue("AttackRange", _enemyData.AttackRange);
+        _graph.BlackboardReference.SetVariableValue("PatrolRadius", _enemyData.PatrolRadius);
+        _graph.BlackboardReference.SetVariableValue("Damage", _enemyData.Damage);
     }
 
     public void TakeDamage(int damage)

@@ -36,6 +36,7 @@ Transform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &231470760253066064
 SpriteRenderer:
+  serializedVersion: 3
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -81,6 +82,7 @@ SpriteRenderer:
   m_SortingLayerID: 949979847
   m_SortingLayer: 2
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_Sprite: {fileID: -510194180926327622, guid: a4d3bca5d1982c347911ddbd2a523394, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
@@ -90,8 +92,8 @@ SpriteRenderer:
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_MaskInteraction: 0
   m_SpriteSortPoint: 0
+  m_BlendShapeWeights: []
 --- !u!95 &8362167275784468873
 Animator:
   serializedVersion: 7
@@ -126,9 +128,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 11ad940f40dbbbf4ca4e891de42760af, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimation
-  footstepClip: {fileID: 0}
-  takeDamageClip: {fileID: 0}
-  deathClip: {fileID: 0}
+  LastDirection: {x: 0, y: -1}
 --- !u!1 &3730910202752464046
 GameObject:
   m_ObjectHideFlags: 0
@@ -141,13 +141,17 @@ GameObject:
   - component: {fileID: 81159517739258}
   - component: {fileID: 4481438335644001926}
   - component: {fileID: 4132197290156087733}
+  - component: {fileID: 5383019841894337085}
+  - component: {fileID: 4083066091417334522}
+  - component: {fileID: 5594321981281898904}
+  - component: {fileID: 5157389013788509085}
   m_Layer: 0
   m_Name: Skeleton
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &2794386128946066655
 Transform:
   m_ObjectHideFlags: 0
@@ -166,6 +170,7 @@ Transform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!212 &81159517739258
 SpriteRenderer:
+  serializedVersion: 3
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -211,6 +216,7 @@ SpriteRenderer:
   m_SortingLayerID: 949979847
   m_SortingLayer: 2
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_Sprite: {fileID: -510194180926327622, guid: a4d3bca5d1982c347911ddbd2a523394, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
@@ -220,8 +226,8 @@ SpriteRenderer:
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
-  m_MaskInteraction: 0
   m_SpriteSortPoint: 0
+  m_BlendShapeWeights: []
 --- !u!114 &4481438335644001926
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -234,10 +240,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5aa83a2c61ff8494083e91545b16e537, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyController
-  enemyData: {fileID: 0}
-  saveData:
-    Position: {x: 0, y: 0, z: 0}
-    CurrentHealth: 0
+  _enemyData: {fileID: 11400000, guid: 42a38fef6df4ac34f8c3173bc531ef9e, type: 2}
 --- !u!58 &4132197290156087733
 CircleCollider2D:
   m_ObjectHideFlags: 0
@@ -274,3 +277,71 @@ CircleCollider2D:
   m_CompositeOrder: 0
   m_Offset: {x: 0, y: -0.3}
   m_Radius: 0.4
+--- !u!195 &5383019841894337085
+NavMeshAgent:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3730910202752464046}
+  m_Enabled: 1
+  m_AgentTypeID: 0
+  m_Radius: 0.53125
+  m_Speed: 3.5
+  m_Acceleration: 8
+  avoidancePriority: 50
+  m_AngularSpeed: 120
+  m_StoppingDistance: 0
+  m_AutoTraverseOffMeshLink: 1
+  m_AutoBraking: 1
+  m_AutoRepath: 1
+  m_Height: 1.0625
+  m_BaseOffset: 0.53125
+  m_WalkableMask: 4294967295
+  m_ObstacleAvoidanceType: 4
+--- !u!114 &4083066091417334522
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3730910202752464046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb17db43ae266ff4190fa5ac216bbd71, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyMovement
+--- !u!114 &5594321981281898904
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3730910202752464046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0038c16c34866b4f9e25c9c0dc0f7e6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Behavior::Unity.Behavior.BehaviorGraphAgent
+  m_Graph: {fileID: 6705111578210927751, guid: 0ec7dfd8e99fadb4b96651c36fef6b6e, type: 2}
+  m_BlackboardVariableOverridesList: []
+  m_OriginalGraph: {fileID: 0}
+  m_IsInitialised: 0
+  m_IsStarted: 0
+  references:
+    version: 2
+    RefIds: []
+--- !u!114 &5157389013788509085
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3730910202752464046}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b162209b0ca3654438bd14421ca01703, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SharkSave.SaveableEntity
+  uniqueId: 
+  isGlobal: 0
