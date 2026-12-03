@@ -50,6 +50,15 @@
       "dependencies": {},
       "hash": "33135342e868201eb0d4cef821ecab90caca373e"
     },
+    "com.sharkadius.behavior-bridge": {
+      "version": "file:../../behavior-bridge",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.behavior": "1.0.17",
+        "com.unity.pipeline": "1.0.0"
+      }
+    },
     "com.unity.2d.animation": {
       "version": "15.1.0",
       "depth": 0,

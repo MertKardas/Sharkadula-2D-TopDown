@@ -7,6 +7,7 @@
     "com.h8man.2d.navmeshplus": "https://github.com/h8man/NavMeshPlus.git#d615919ce2d1472e21ea1c761882cc02d7ba4469",
     "com.kyrylokuzyk.primetween": "file:../Packages/com.kyrylokuzyk.primetween.tgz",
     "com.nobi.roundedcorners": "https://github.com/kirevdokimov/Unity-UI-Rounded-Corners.git",
+    "com.sharkadius.behavior-bridge": "file:../../behavior-bridge",
     "com.unity.2d.animation": "15.1.0",
     "com.unity.2d.aseprite": "5.0.3",
     "com.unity.2d.psdimporter": "14.0.3",
@@ -64,5 +65,8 @@
     "com.unity.modules.video": "1.0.0",
     "com.unity.modules.wind": "1.0.0",
     "com.unity.modules.xr": "1.0.0"
-  }
+  },
+  "testables": [
+    "com.sharkadius.behavior-bridge"
+  ]
 }
